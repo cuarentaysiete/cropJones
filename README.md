@@ -1,5 +1,14 @@
 <p align="center">
-  <img src="https://github.com/cuarentaysiete/cropJones/blob/main/screenshoot_app.png" alt="build">
+  <img src="screenshoot_app.png" alt="Release build artifact" width="520">
+</p>
+
+<p align="center">
+  <a href="https://github.com/cuarentaysiete/cropJones/releases/tag/v1.0"><img src="https://img.shields.io/badge/release-v1.0-blue?logo=github" alt="release"></a>
+  <img src="https://img.shields.io/badge/platform-macOS%2013%2B%20(universal%20arm64%20%2BX86_64)-lightgrey?logo=apple" alt="platform">
+  <img src="https://img.shields.io/badge/Swift-5-orange?logo=swift" alt="swift">
+  <img src="https://img.shields.io/badge/C%2B%2B%20/%20OpenCV-5.0-blueviolet?logo=cplusplus" alt="opencv">
+  <img src="https://img.shields.io/badge/Capture%20One-tested%20on%2016.9-informational?logo=data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciLz4=" alt="capture one">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="license"></a>
 </p>
 
 # CropJones
@@ -20,7 +29,7 @@ exact same crop non-destructively.
 - macOS 13+ · AppleScript-tested against Capture One 16.9.
 
 <p align="center">
-  <img src="https://github.com/cuarentaysiete/cropJones/blob/main/screenshoot.png" alt="UI">
+  <img src="screenshoot.png" alt="CropJones UI" width="760">
 </p>
 
 ## Workflow (4 steps, one window)
@@ -186,3 +195,17 @@ xcodebuild -project CropJones.xcodeproj -scheme CropJones \
   filename tokens.
 - **Crop looks offset in C1 vs preview** → check the master's *orientation*
   metadata path; report the row name + confidence and inspect the quad.
+
+## Changelog — v1.0 (2026-12-08)
+
+- Initial public release: full SwiftUI app + Objective-C++ OpenCV wrapper,
+  hand-written project, app icon, prebuilt universal binary in Releases.
+- Matching: SIFT tuned for studio gradients (octaveLayers 5, contrast 0.01),
+  Lowe ratio 0.70, size-scaled RANSAC thresholds, quadrant-coverage guard
+  (≥ 2 quadrants of the reference frame), final **similarity fit**
+  (estimateAffinePartial2D) instead of raw homography for corner projection.
+- Capture One bridge: bundle-ID targeting, two batch scripts only, rotation
+  written through `adjustments` (two-step syntax), reset-before-write order.
+- UI: crop overlays and REFERENCE badge composited into bitmaps (no drift on
+  window resize), red mask marks the cut-away area, large accent buttons,
+  selectable error text.
