@@ -19,3 +19,7 @@ CropJones.xcodeproj/project.xcworkspace/xcuserdata/
 Screenshot*.png
 # app icon source + spec docs are tracked
 !icon.jpeg
+
+# allow committing new captures inside screenshots/
+!screenshots/*.png
+!screenshots/*.jpeg
