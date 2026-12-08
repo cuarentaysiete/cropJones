@@ -29,16 +29,10 @@ exact same crop non-destructively.
 - macOS 13+ · AppleScript-tested against Capture One 16.9.
 
 <p align="center">
-  <img src="screenshot.png" alt="CropJones UI" width="760">
-</p>
-
-<h3 align="center">Gallery</h3>
-<p align="center">
-  <img src="example1.png" alt="Example match 1" width="700"><br>
-  <img src="example2.png" alt="Example match 2" width="700"><br>
-  <img src="example3.png" alt="Example match 3" width="700"><br>
+  <img src="example1.png" alt="Example match 1" width="100%"><br>
+  <img src="example2.png" alt="Example match 2" width="100%"><br>
+  <img src="example3.png" alt="Example match 3" width="100%"><br>Crops applied in Capture One<br>
   <img src="C1_crops.png" alt="Crops applied in Capture One" width="700"><br>
-  <img src="crop_refs_folder.png" alt="Reference folder of cropped JPGs" width="420">
 </p>
 
 ## Workflow (4 steps, one window)
