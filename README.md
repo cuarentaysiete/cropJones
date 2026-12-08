@@ -6,8 +6,8 @@
 
 Native macOS app (SwiftUI + OpenCV C++) that transfers **crop metadata** from
 downscaled reference JPGs onto the master files (PSD / TIFF / PNG / RAW) of the
-variants currently selected in **Capture One**. Built for fashion studio
-workflows where the client receives cropped JPGs and the masters must carry the
+variants currently selected in **Capture One**. Built for retouching studio
+workflows where the retoucher receives cropped JPGs and the master files must carry the
 exact same crop non-destructively.
 
 - Zero runtime dependencies: no Python, no Homebrew. OpenCV is linked as a
