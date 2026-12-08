@@ -140,17 +140,22 @@ final class AppModel: ObservableObject {
                         var rd = decodedSnapshot[ref.url.path]
                         if rd == nil { rd = try? loader.loadWithSIPSFallback(url: ref.url) }
                         if let rd, let result = engine.match(reference: rd, againstMaster: masterDecoded) {
-                            let crop = CropGeometry.captureOneCrop(from: result,
-                                                                   fullW: masterDecoded.fullWidth,
-                                                                   fullH: masterDecoded.fullHeight)
+                            // OpenCV projects into the DECODED pixel frame; Capture One
+                            // works in its own canvas frame (RAW: lens trim / margins).
+                            // Remap the quad proportionally into C1 space.
+                            let c1W = rec.fullWidth, c1H = rec.fullHeight
+                            let res = result.remapped(toW: c1W, toH: c1H,
+                                                      fromW: masterDecoded.fullWidth,
+                                                      fromH: masterDecoded.fullHeight)
+                            let crop = CropGeometry.captureOneCrop(from: res,
+                                                                   fullW: c1W,
+                                                                   fullH: c1H)
                             update = RecordUpdate(idx: idx, referenceName: ref.name, referenceURL: ref.url,
                                                   confidence: max(result.confidence, 0.9),
                                                   rotation: result.orientationDegrees + result.rotationDegrees,
                                                   crop: crop, selectedByDefault: true,
                                                   keepExistingMatchType: true, failureReason: nil,
                                                   inliers: result.inliers,
-                                                  fullWidth: masterDecoded.fullWidth,
-                                                  fullHeight: masterDecoded.fullHeight,
                                                   previewRect: CGRect(x: result.xMin, y: result.yMin,
                                                                       width: result.xMax - result.xMin,
                                                                       height: result.yMax - result.yMin),
@@ -160,8 +165,7 @@ final class AppModel: ObservableObject {
                                                   confidence: 0, rotation: 0, crop: nil,
                                                   selectedByDefault: false, keepExistingMatchType: true,
                                                   failureReason: "Paired by name, but crop geometry could not be computed.",
-                                                  inliers: 0, fullWidth: masterDecoded.fullWidth,
-                                                  fullHeight: masterDecoded.fullHeight, previewRect: nil, previewQuad: nil)
+                                                  inliers: 0, previewRect: nil, previewQuad: nil)
                         }
                     } else {
                         let candidates = refsSnapshot.compactMap { ref -> (ReferenceFile, DecodedImage)? in
@@ -170,16 +174,18 @@ final class AppModel: ObservableObject {
                         }
                         if let (bestRef, result) = FileMatcher.visualMatch(for: rec, masterDecoded: masterDecoded,
                                                                            candidateRefs: candidates, engine: engine) {
-                            let crop = CropGeometry.captureOneCrop(from: result,
-                                                                   fullW: masterDecoded.fullWidth,
-                                                                   fullH: masterDecoded.fullHeight)
+                            let c1W = rec.fullWidth, c1H = rec.fullHeight
+                            let res = result.remapped(toW: c1W, toH: c1H,
+                                                      fromW: masterDecoded.fullWidth,
+                                                      fromH: masterDecoded.fullHeight)
+                            let crop = CropGeometry.captureOneCrop(from: res,
+                                                                   fullW: c1W,
+                                                                   fullH: c1H)
                             update = RecordUpdate(idx: idx, referenceName: bestRef.name, referenceURL: bestRef.url,
                                                   confidence: result.confidence, rotation: result.orientationDegrees + result.rotationDegrees,
                                                   crop: crop, selectedByDefault: result.confidence >= 0.6,
                                                   keepExistingMatchType: false, failureReason: nil,
                                                   inliers: result.inliers,
-                                                  fullWidth: masterDecoded.fullWidth,
-                                                  fullHeight: masterDecoded.fullHeight,
                                                   previewRect: CGRect(x: result.xMin, y: result.yMin,
                                                                       width: result.xMax - result.xMin,
                                                                       height: result.yMax - result.yMin),
@@ -220,8 +226,6 @@ final class AppModel: ObservableObject {
         let keepExistingMatchType: Bool
         let failureReason: String?
         let inliers: Int
-        let fullWidth: Int
-        let fullHeight: Int
         let previewRect: CGRect?
         let previewQuad: [Double]?
     }
@@ -233,8 +237,6 @@ final class AppModel: ObservableObject {
         if !u.keepExistingMatchType { records[u.idx].matchType = .visualMatch }
         records[u.idx].confidence = u.confidence
         records[u.idx].rotation = u.rotation
-        records[u.idx].fullWidth = u.fullWidth
-        records[u.idx].fullHeight = u.fullHeight
         records[u.idx].note = "inliers \(u.inliers)"
         if let reason = u.failureReason {
             records[u.idx].status = .failed

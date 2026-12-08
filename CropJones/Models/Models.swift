@@ -40,6 +40,21 @@ struct VisualMatchResult {
     var quadConvex: Bool
     var areaFraction: Double        // crop area / master area
     var aspectClose: Bool
+
+    /// Proportionally remap all native-space geometry from a decoded pixel frame
+    /// into Capture One's canvas frame (RAW files differ by lens trim / margins).
+    func remapped(toW: Int, toH: Int, fromW: Int, fromH: Int) -> VisualMatchResult {
+        guard fromW > 0, fromH > 0, toW > 0, toH > 0,
+              abs(Double(toW) / Double(fromW) - 1) > 0.002 ||
+              abs(Double(toH) / Double(fromH) - 1) > 0.002 else { return self }
+        let sx = Double(toW) / Double(fromW), sy = Double(toH) / Double(fromH)
+        var r = self
+        r.quadXY = stride(from: 0, to: quadXY.count, by: 2).flatMap { i in
+            [quadXY[i] * sx, quadXY[i + 1] * sy]
+        }
+        r.xMin *= sx; r.xMax *= sx; r.yMin *= sy; r.yMax *= sy
+        return r
+    }
 }
 
 // MARK: - Crop metadata for Capture One (bottom-left origin ints)
