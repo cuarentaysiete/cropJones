@@ -75,7 +75,10 @@ final class CaptureOneBridge: @unchecked Sendable {
                 set dims to dimensions of pi
                 set w to item 1 of dims
                 set h to item 2 of dims
-                set txt to txt & vid & "|f|" & nm & "|f|" & pth & "|f|" & w & "|f|" & h & "\n"
+                set adj to adjustments of v
+                set rr to rotation of adj as text
+                set oo to orientation of adj as text
+                set txt to txt & vid & "|f|" & nm & "|f|" & pth & "|f|" & w & "|f|" & h & "|f|" & rr & "|f|" & oo & "\n"
             end repeat
             return txt
         end tell
@@ -85,8 +88,14 @@ final class CaptureOneBridge: @unchecked Sendable {
         var result: [MasterVariant] = []
         for line in raw.components(separatedBy: CaptureOneBridge.rowSep) {
             let f = line.components(separatedBy: "|f|")
-            guard f.count == 5, let w = Int(f[3]), let h = Int(f[4]) else { continue }
-            result.append(MasterVariant(variantID: f[0], name: f[1], path: f[2], width: w, height: h))
+            guard f.count >= 5, let w = Int(f[3]), let h = Int(f[4]) else { continue }
+            // AppleScript `as text` may render decimals with a locale comma.
+            func num(_ i: Int) -> Double {
+                guard i < f.count else { return 0 }
+                return Double(f[i].replacingOccurrences(of: ",", with: ".")) ?? 0
+            }
+            result.append(MasterVariant(variantID: f[0], name: f[1], path: f[2], width: w, height: h,
+                                        rotation: num(5), orientation: num(6)))
         }
         if result.isEmpty { throw CaptureOneError.nothingSelected }
         return result

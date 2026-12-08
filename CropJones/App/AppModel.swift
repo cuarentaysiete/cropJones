@@ -99,8 +99,11 @@ final class AppModel: ObservableObject {
                 let decodedSnapshot = decodedRefs
 
                 var recs = variants.map { v in
-                    MatchRecord(variantID: v.variantID, masterName: v.name, masterPath: v.path,
-                                fullWidth: v.width, fullHeight: v.height)
+                    // Store the UNROTATED canvas frame: Apply resets rotation to 0
+                    // before writing crops, so all geometry lives in that space.
+                    let d = v.unrotatedDims
+                    return MatchRecord(variantID: v.variantID, masterName: v.name, masterPath: v.path,
+                                fullWidth: d.w, fullHeight: d.h)
                 }
                 recs = FileMatcher.applyNameAndTokenCascade(records: recs, references: refsSnapshot)
 
