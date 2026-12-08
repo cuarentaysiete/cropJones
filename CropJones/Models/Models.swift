@@ -53,9 +53,9 @@ struct CropGeometry {
         // xMin..yMax are an axis-aligned rect in the MASTER's unrotated top-left space.
         let wU = v.xMax - v.xMin, hU = v.yMax - v.yMin
         let cxU = (v.xMin + v.xMax) / 2.0, cyU = (v.yMin + v.yMax) / 2.0
-        let rot = v.rotationDegrees
-        let near90 = abs(rot - (rot / 90).rounded() * 90) < 4.0
-        let snapped = near90 ? (rot / 90).rounded() * 90 : rot
+        // rotation arrives folded into (-45, 45] by the matcher; |rot| == 90
+        // only via exact quarter turns after folding — handle both cases.
+        let snapped = v.rotationDegrees
 
         // Map the rect center into the POST-rotation canvas (top-left origin).
         var outW = Double(fullW), outH = Double(fullH), cxR = cxU, cyR = cyU

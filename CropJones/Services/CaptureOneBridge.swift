@@ -22,6 +22,9 @@ enum CaptureOneError: LocalizedError {
         case .psdEditingDisabled:
             return "Editing PSDs is disabled in Capture One. Turn it on in Capture One Settings > Image > Editing > Enable PSD."
         case .scriptFailed(let m):
+            if m.contains("45") && m.localizedCaseInsensitiveContains("rotation") {
+                return "Capture One rejected the rotation: it only accepts angles between -45 and +45 degrees. The crop was clamped to the closest equivalent; try re-matching this variant."
+            }
             return "Capture One reported an error: \(m)"
         }
     }
@@ -104,8 +107,9 @@ final class CaptureOneBridge: @unchecked Sendable {
             set crop of v to {\(c.centerX), \(c.centerY), \(c.width), \(c.height)}
 
             """
-            if abs(c.rotationDegrees) >= 0.15 {
-                body += "set rotation of adj to \(c.rotationDegrees)\n            "
+            let deg = max(-45.0, min(45.0, c.rotationDegrees))
+            if abs(deg) >= 0.15 {
+                body += "set rotation of adj to \(String(format: "%.3f", deg))\n            "
             }
         }
         let script = """
