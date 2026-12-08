@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="screenshoot_app.png" alt="Release build artifact" width="520">
+  <img src="screenshot_app.png" alt="Release build artifact" width="520">
 </p>
 
 <p align="center">
@@ -29,7 +29,7 @@ exact same crop non-destructively.
 - macOS 13+ · AppleScript-tested against Capture One 16.9.
 
 <p align="center">
-  <img src="screenshoot.png" alt="CropJones UI" width="760">
+  <img src="screenshot.png" alt="CropJones UI" width="760">
 </p>
 
 ## Workflow (4 steps, one window)
