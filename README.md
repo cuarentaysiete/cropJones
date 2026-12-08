@@ -1,0 +1,177 @@
+# CropJones
+
+Native macOS app (SwiftUI + OpenCV C++) that transfers **crop metadata** from
+downscaled reference JPGs onto the master files (PSD / TIFF / PNG / RAW) of the
+variants currently selected in **Capture One**. Built for fashion studio
+workflows where the client receives cropped JPGs and the masters must carry the
+exact same crop non-destructively.
+
+- Zero runtime dependencies: no Python, no Homebrew. OpenCV is linked as a
+  **static xcframework inside the .app** (19 MB universal binary).
+- **No Apple Vision** — it fails on aggressive crops. Matching is
+  **SIFT + BFMatcher + RANSAC**, tuned for soft studio gradients.
+- Exactly **two batch AppleScript calls** to Capture One (fetch selection /
+  apply crops) — never one call per variant.
+- Non-destructive: only writes C1 crop rectangle + rotation metadata.
+- macOS 13+ · AppleScript-tested against Capture One 16.9.
+
+## Workflow (4 steps, one window)
+
+1. **Reference folder** — drop the folder of cropped JPGs or press *Choose*.
+2. **Match** — select the master variants in Capture One, press
+   *Match with Capture One Selection*. A bounded `TaskGroup` runs the cascade
+   per variant with live progress + Cancel:
+   `exact name → unique capture token (9056_27, IMG_4021, any 4+ digit run) →
+   SIFT visual match`.
+3. **Review** — table badges show match type; confidence dot green ≥ 70 %,
+   yellow ≥ 40 %, red below. Selecting a row shows the master thumbnail with
+   the crop baked in: **green = kept, red = cut away**, next to the reference.
+4. **Dry Run / Apply** — Dry Run simulates everything and exports a CSV
+   without touching Capture One. Apply asks confirmation above 25 variants.
+
+## Requirements
+
+- macOS 13+, Xcode 15+ to build (Release binary ships prebuilt, see Releases).
+- `Vendor/opencv2.xcframework` — **not committed** (155 MB). Fetch it:
+
+  ```bash
+  mkdir -p Vendor && cd Vendor
+  # OpenCV 5.0.0, macos-arm64_x86_64 slice (static lib, includes SIFT/RANSAC)
+  curl -L -o aruco.zip "https://github.com/pomidorus/aruco-master-opencv/releases/download/5.0.0-3/opencv-xcframework.zip"
+  unzip aruco.zip && rm aruco.zip   # yields opencv2.xcframework
+  ```
+
+  If that asset moved, any macOS xcframework build of OpenCV ≥ 4.9 with SIFT
+  works; the wrapper uses v5 module names (`features`, `calib`, `geometry`).
+
+## Project structure
+
+```
+CropJones/
+├── App/
+│   ├── CropJonesApp.swift      @main, window config
+│   └── AppModel.swift          @MainActor orchestrator; RunContext
+│                               (thread-safe cancel/progress), RecordUpdate
+│                               batching, concurrency = CPU cores
+├── Models/Models.swift         MatchRecord, MasterVariant, CropGeometry,
+│                               MatchMethod, MatchStatus
+├── Services/
+│   ├── ImageLoader.swift       ImageIO decode → gray ≤2000 px buffer,
+│   │                           @unchecked Sendable
+│   ├── FileMatcher.swift       name/token cascade, minVisualInliers = 20
+│   └── CaptureOneBridge.swift  osascript runner, bundle-ID targeting,
+│                               error mapping (-600/-1743/-1728/PSD), Sendable
+├── Vision/
+│   ├── OpenCVMatcher.h/.mm     SIFT + BFMatcher + RANSAC + similarity fit
+│   └── CropGeometry            top-left px → C1 {centerX,centerY,w,h}
+├── UI/
+│   ├── ContentView.swift       4-step layout, drop zone, Table, alerts
+│   ├── MatchRowView.swift      row badge/confidence/tick
+│   └── CropPreviewView.swift   bitmap-composited overlays (see UI notes)
+├── CropJones.icns              app icon (source: ../icon.jpeg)
+Info.plist                      custom (GENERATE_INFOPLIST_FILE = NO)
+CropJones.xcodeproj             hand-written, PBXFileSystemSynchronizedRootGroup
+cropJones.xcworkspace           open this
+```
+
+## Visual matching pipeline (`Vision/OpenCVMatcher.mm`)
+
+1. Both images decoded by ImageIO to grayscale analysis buffers ≤ 2000 px
+   long side (`ImageLoader.maxPixelSize`).
+2. **SIFT** tuned for smooth studio tones — defaults found too few keypoints
+   on gradient backgrounds:
+   `cv::SIFT::create(/*nfeatures*/4000, /*octaveLayers*/5, /*contrast*/0.01,
+   /*edgeThreshold*/20)`.
+3. BFMatcher (L2, non-flann) + Lowe ratio **0.70**; need ≥ 15 good matches.
+4. `findHomography` RANSAC, reprojection threshold scaled to buffer size:
+   `max(2.0, 2.5·W/1000)` px; need ≥ 20 inliers.
+5. **Spatial coverage guard**: inliers must span ≥ 2 quadrants of the
+   reference frame (< 2 → match rejected; exactly 2 → confidence ×0.7).
+   A one-sided point cluster extrapolates corners badly — this was the root
+   cause of "almost right but slightly off" crops.
+6. The 8-DOF homography is only used for inlier selection. The final model is
+   a **similarity fit** (`estimateAffinePartial2D`, 4 DOF = rotation + uniform
+   scale + translation, RANSAC thr `max(1.0, 1.5·W/1000)` px) over the inlier
+   set — studio shots are near-similarity and low-DOF models extrapolate the
+   JPG corners far more accurately. Falls back to the homography if the fit
+   fails.
+7. Rotation from the linear part averaging both columns:
+   `atan2(M₁₀−M₀₁, M₀₀+M₁₁)`; zeroed below 0.15°, snapped to quarter turns
+   (±90/±180) within 4° tolerance.
+8. The four projected corners are **un-rotated about their centroid** by that
+   angle, producing an axis-aligned rect in the master's *native* (unrotated)
+   space, clamped to `[0,W]×[0,H]`, convexity-checked.
+
+### Capture One coordinate conversion (`CropGeometry.captureOneCrop`)
+
+C1 crop = integer `{centerX, centerY, width, height}`, origin **bottom-left**.
+Top-left-space rect → C1: `centerY = fullH − (yMin+yMax)/2`. For ±90° the
+rect swaps w↔h and the center reflects per rotation sign; ±180° inverts the
+center before the bottom-left flip. This single function is the only place
+coordinates are converted.
+
+## Capture One integration (`Services/CaptureOneBridge.swift`)
+
+Two batch scripts only, run through `/usr/bin/osascript`:
+
+- **Fetch**: `(variants of current document whose selected is true)` → per
+  variant `id | name | parent-image path | dimensions`, fields joined with
+  `\u{1F}`, rows with explicit `\n` string concatenation.
+- **Apply**: one script for all ticked variants. Per variant:
+  `set adj to adjustments of v` → rotation 0 → full-image crop (reset) →
+  our crop → our rotation. Reset order matters: rotation first so the
+  full-frame reset operates on the unrotated canvas.
+
+### AppleScript lessons learned (each cost a debugging round)
+
+| Pitfall | Fix |
+|---|---|
+| Two C1 installs share `CFBundleName` | target by **bundle id** resolved from `NSWorkspace.runningApplications` (`tell application id "com.captureone.captureone16"`) |
+| Every script needs the `tell application id …` wrapper | `applyCrops` once shipped without it → -2741 "Expected end of line but found class name" because `current document` ran against the default context |
+| `selected variants of current document` raises -1728 | use `whose selected is true` filter |
+| `list as text` joins rows with commas | explicit `txt & … & "\n"` concatenation in the repeat loop |
+| `set rotation of adjustments of v to X` raises -2741 | two-step: `set adj to adjustments of v` / `set rotation of adj to X` |
+| rotation lives on `adjustments`, not `variant` | confirmed via `sdef`; also `orientation`, `flip` there |
+| `full path of parent image` invalid | property is `path` |
+| -600 "Application isn't running" while C1 runs | automation permission denied → mapped to a clear UI error, checked against `captureOneIsRunning` |
+| PSD masters | require *Enable PSD* under C1 Settings → Image → Editing; error surfaced as `psdEditingDisabled` |
+
+## UI implementation notes
+
+- Overlays are **baked into the bitmap** (`CGContext` composite), never
+  SwiftUI overlays: a GeometryReader-positioned quad drifted on window
+  resize. One NSImage = image + annotation can't desync.
+- The red "cut away" mask fills the whole master, then untouched pixels are
+  re-drawn clipped to the crop rect, then green tint + border.
+- The REFERENCE capsule is drawn into the reference bitmap with CoreText
+  (font size proportional to image); a floating label would detach on resize.
+- Reference JPEGs decode as color thumbnails ≤ 1000 px (loading full-size
+  masters/JPEGs into memory was wasteful).
+- Rows are `Button(.plain)` wrappers so selection works reliably.
+- All error/banner text uses `.textSelection(.enabled)` so users can copy
+  exact messages.
+
+## Build & Release
+
+```bash
+xcodebuild -project CropJones.xcodeproj -scheme CropJones \
+  -configuration Release -destination "platform=macOS" build
+```
+
+- Signing is **ad-hoc** (`CODE_SIGN_IDENTITY = "-"`, no developer identity).
+  macOS re-prompts the Automation permission whenever the binary changes —
+  install once to `/Applications`, allow C1 control, keep using that copy.
+- `OTHER_LDFLAGS` carries an explicit `-framework opencv2`; automatic
+  linking does not resolve the static xcframework slice.
+- OpenCV 5 note: the umbrella `opencv2/opencv.hpp` does **not** pull
+  `geometry.hpp` / `features.hpp` — the wrapper includes them explicitly.
+
+## Troubleshooting
+
+- **"Application isn't running" but C1 is open** → Automation prompt was
+  denied: System Settings → Privacy & Security → Automation → allow.
+- **A row fails visually** → honest failure (too few inliers / < 2 quadrants).
+  Try selecting the variant again with more of the JPG visible, or rely on
+  filename tokens.
+- **Crop looks offset in C1 vs preview** → check the master's *orientation*
+  metadata path; report the row name + confidence and inspect the quad.

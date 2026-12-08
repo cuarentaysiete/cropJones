@@ -1,0 +1,161 @@
+import Foundation
+import AppKit
+
+enum CaptureOneError: LocalizedError {
+    case notRunning
+    case noDocument
+    case nothingSelected
+    case automationDenied
+    case psdEditingDisabled
+    case scriptFailed(String)
+
+    var errorDescription: String? {
+        switch self {
+        case .notRunning:
+            return "Capture One is not running. Please open Capture One and try again."
+        case .noDocument:
+            return "No document is open in Capture One. Open the session that contains the master files."
+        case .nothingSelected:
+            return "No images are selected in Capture One. Select the variants you want matched, then press the button again."
+        case .automationDenied:
+            return "macOS blocked CropJones from controlling Capture One. Allow it in System Settings > Privacy & Security > Automation."
+        case .psdEditingDisabled:
+            return "Editing PSDs is disabled in Capture One. Turn it on in Capture One Settings > Image > Editing > Enable PSD."
+        case .scriptFailed(let m):
+            return "Capture One reported an error: \(m)"
+        }
+    }
+
+    var needsAutomationPane: Bool { if case .automationDenied = self { return true }; return false }
+}
+
+/// Talks to Capture One through exactly TWO batch AppleScript calls:
+/// (1) fetch selected variants, (2) apply approved crops.
+final class CaptureOneBridge: @unchecked Sendable {
+    static let fieldSep = "\u{1F}"   // unit separator between fields
+    static let rowSep = "\n"
+
+    /// Resolve the *running* Capture One by bundle id (the user may have
+    /// "Capture One.app" or "Capture One 21.app" open; name-based tells hit
+    /// the wrong instance and raise a spurious -600).
+    private func tellTarget() -> String {
+        let apps = NSWorkspace.shared.runningApplications.filter {
+            ($0.localizedName ?? "").localizedCaseInsensitiveContains("capture one") ||
+            ($0.bundleIdentifier ?? "").localizedCaseInsensitiveContains("captureone")
+        }
+        if let bid = apps.first?.bundleIdentifier, !bid.isEmpty {
+            return "tell application id \"\(bid)\""
+        }
+        return "tell application \"Capture One\""
+    }
+
+    // MARK: - Batch call 1: selected variants (id | name | posix path | w | h)
+    private var captureOneIsRunning: Bool {
+        !NSWorkspace.shared.runningApplications.filter {
+            ($0.localizedName ?? "").localizedCaseInsensitiveContains("capture one")
+        }.isEmpty
+    }
+
+    func fetchSelectedVariants(includeAll: Bool = false) throws -> [MasterVariant] {
+        guard captureOneIsRunning else { throw CaptureOneError.notRunning }
+        // "selected variants of current document" is deprecated/hidden in the C1
+        // dictionary and raises -1728; filter by the public `selected` flag instead.
+        let selector = includeAll ? "variants of current document" : "(variants of current document whose selected is true)"
+        let source = """
+        \(tellTarget())
+            set txt to ""
+            repeat with v in (\(selector))
+                set vid to id of v as text
+                set pi to parent image of v
+                set nm to name of pi
+                set pth to path of pi
+                set dims to dimensions of pi
+                set w to item 1 of dims
+                set h to item 2 of dims
+                set txt to txt & vid & "|f|" & nm & "|f|" & pth & "|f|" & w & "|f|" & h & "\n"
+            end repeat
+            return txt
+        end tell
+        """
+        let raw = try run(source: source)
+        guard !raw.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw CaptureOneError.nothingSelected }
+        var result: [MasterVariant] = []
+        for line in raw.components(separatedBy: CaptureOneBridge.rowSep) {
+            let f = line.components(separatedBy: "|f|")
+            guard f.count == 5, let w = Int(f[3]), let h = Int(f[4]) else { continue }
+            result.append(MasterVariant(variantID: f[0], name: f[1], path: f[2], width: w, height: h))
+        }
+        if result.isEmpty { throw CaptureOneError.nothingSelected }
+        return result
+    }
+
+    // MARK: - Batch call 2: apply crops by variant id (skipped entirely in Dry Run)
+    func applyCrops(_ items: [(variantID: String, crop: CropGeometry, fullWidth: Int, fullHeight: Int)]) throws {
+        guard captureOneIsRunning else { throw CaptureOneError.notRunning }
+        var body = ""
+        for it in items {
+            let c = it.crop
+            body += """
+            set v to first variant whose id is "\(it.variantID)"
+            -- wipe pre-existing rotation FIRST, then crop, then write ours
+            set adj to adjustments of v
+            set rotation of adj to 0
+            set crop of v to {\(it.fullWidth / 2), \(it.fullHeight / 2), \(it.fullWidth), \(it.fullHeight)}
+            set crop of v to {\(c.centerX), \(c.centerY), \(c.width), \(c.height)}
+
+            """
+            if abs(c.rotationDegrees) >= 0.15 {
+                body += "set rotation of adj to \(c.rotationDegrees)\n            "
+            }
+        }
+        let script = """
+        \(tellTarget())
+            tell current document
+        \(body)        end tell
+        end tell
+        """
+        try run(source: script)
+    }
+
+    // MARK: - Execution + friendly error mapping
+    @discardableResult
+    private func run(source: String) throws -> String {
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
+        p.arguments = ["-e", source]
+        let pipe = Pipe(); p.standardOutput = pipe; p.standardError = pipe
+        do { try p.run() } catch { throw CaptureOneError.scriptFailed(error.localizedDescription) }
+        p.waitUntilExit()
+        let data = pipe.fileHandleForReading.readDataToEndOfFile()
+        let text = String(data: data, encoding: .utf8) ?? ""
+        switch p.terminationStatus {
+        case 0:
+            return text
+        default:
+            let msg = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            // A live -600 from osascript while C1 IS running means macOS is
+            // hiding the target: automation permission was denied.
+            if msg.contains("-600"), !captureOneIsRunning { throw CaptureOneError.notRunning }
+            if msg.contains("-600") { throw CaptureOneError.automationDenied }
+            if msg.contains("-1743") || msg.localizedCaseInsensitiveContains("not allowed") ||
+               msg.localizedCaseInsensitiveContains("authorized to control") {
+                throw CaptureOneError.automationDenied
+            }
+            if msg.localizedCaseInsensitiveContains("PSD") {
+                throw CaptureOneError.psdEditingDisabled
+            }
+            if msg.contains("-1728") || msg.localizedCaseInsensitiveContains("can’t get document") ||
+               msg.localizedCaseInsensitiveContains("can't get document") {
+                throw CaptureOneError.noDocument
+            }
+            throw CaptureOneError.scriptFailed(msg.isEmpty ? "osascript exit \(p.terminationStatus)" : msg)
+        }
+    }
+
+    /// Opens System Settings straight at the Automation pane.
+    static func openAutomationSettings() {
+        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation") {
+            NSWorkspace.shared.open(url)
+        }
+    }
+}

@@ -1,0 +1,21 @@
+# External vendor framework (155 MB — download instead of committing, see README)
+Vendor/
+
+# Build products & archives
+CropJones.app/
+*.zip
+build/
+DerivedData/
+
+# User-specific Xcode state
+xcuserdata/
+*.xcuserstate
+CropJones.xcodeproj/project.xcworkspace/xcuserdata/
+
+# OS cruft
+.DS_Store
+
+# Local working files / screenshots (may contain client imagery)
+Screenshot*.png
+# app icon source + spec docs are tracked
+!icon.jpeg
