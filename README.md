@@ -31,7 +31,10 @@ exact same crop non-destructively.
 
 ## Requirements
 
-- macOS 13+, Xcode 15+ to build (Release binary ships prebuilt, see Releases).
+- macOS 13+, Xcode 15+ to build.
+- **Prebuilt binary**: [Releases → CropJones-1.0.zip](https://github.com/cuarentaysiete/cropJones/releases/tag/v1.0)
+  (universal Release build; unzip, move to `/Applications`, allow the one-time
+  Automation prompt).
 - `Vendor/opencv2.xcframework` — **not committed** (155 MB). Fetch it:
 
   ```bash
