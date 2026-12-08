@@ -117,7 +117,8 @@ cropJones.xcworkspace           open this
    fails.
 7. Rotation from the linear part averaging both columns:
    `atan2(M₁₀−M₀₁, M₀₀+M₁₁)`; zeroed below 0.15°, snapped to quarter turns
-   (±90/±180) within 4° tolerance.
+   within 4° tolerance, then **folded into (-45, +45]** by ±90 steps because
+   Capture One rejects `|rotation| > 45` (rect + fold are equivalent).
 8. The four projected corners are **un-rotated about their centroid** by that
    angle, producing an axis-aligned rect in the master's *native* (unrotated)
    space, clamped to `[0,W]×[0,H]`, convexity-checked.
@@ -209,3 +210,5 @@ xcodebuild -project CropJones.xcodeproj -scheme CropJones \
 - UI: crop overlays and REFERENCE badge composited into bitmaps (no drift on
   window resize), red mask marks the cut-away area, large accent buttons,
   selectable error text.
+- v1.0.1: rotations > 45° folded into C1's allowed range; preview shows the
+  rotated quad; spinner + "Capture One must be open" notice added.
