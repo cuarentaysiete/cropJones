@@ -23,7 +23,10 @@ struct VisionEngine {
                                                    minInliers: minInliers) else { return nil }
         return VisualMatchResult(inliers: out.inliers, confidence: out.confidence,
                                  xMin: out.xMin, xMax: out.xMax, yMin: out.yMin, yMax: out.yMax,
-                                 rotationDegrees: out.rotationDegrees, quadConvex: out.quadConvex,
+                                 rotationDegrees: out.rotationDegrees,
+                                 orientationDegrees: out.orientationDegrees,
+                                 quadXY: out.quadXY.map { $0.doubleValue },
+                                 quadConvex: out.quadConvex,
                                  areaFraction: out.areaFraction, aspectClose: out.aspectClose)
     }
 }

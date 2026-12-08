@@ -142,12 +142,8 @@ static bool quadConvex(const std::vector<cv::Point2f>& q) {
     // Convexity of the RAW projected quad detects bad perspective fit.
     bool convex = quadConvex(proj);
 
-    // Rotation estimate from the linear part of H, wrapped to (-180,180].
-    const double cands4[4] = {0.0, 90.0, -90.0, 180.0};
-    double bestD = 1e9;
+    // Rotation estimate from the linear part, wrapped to (-180,180].
     double angleRaw = 0.0;
-    // Average both columns of the linear part: two independent rotation
-    // estimates; summing their vectors before atan2 cancels shear noise.
     if (!M.empty()) {
         angleRaw = atan2(M.at<double>(1, 0) - M.at<double>(0, 1),
                          M.at<double>(0, 0) + M.at<double>(1, 1)) * 180.0 / CV_PI;
@@ -156,28 +152,30 @@ static bool quadConvex(const std::vector<cv::Point2f>& q) {
     } else {
         angleRaw = atan2(H.at<float>(1, 0), H.at<float>(0, 0)) * 180.0 / CV_PI;
     }
-    // Keep continuous rotation; snap only near quarter turns (C1 stores those
-    // cleanly). Capture One rejects |rotation| > 45: fold any larger angle
-    // back into (-45, 45] — the rect + fold is visually equivalent.
-    double snapped = angleRaw;
-    for (double c : cands4) { double d = fabs(angleRaw - c); if (d < 4.0 && d < bestD) { bestD = d; snapped = c; } }
-    if (fabs(snapped) < 0.15) snapped = 0.0;
-    while (snapped > 45.0) snapped -= 90.0;
-    while (snapped <= -45.0) snapped += 90.0;
 
-    // Un-rotate the quad about its centroid so the crop rect is axis-aligned
-    // in the MASTER's native (unrotated) pixel space. The bounding box of the
-    // raw tilted quad would be far too large (that was the oversized-preview bug).
+    // C1 convention: positive angles rotate clockwise; quarter turns live in
+    // `orientation` (integer), fine tilt in `rotation` (|.| <= 45). The fitted
+    // ref->master angle is the NEGATIVE of the C1 display angle.
+    double theta = -angleRaw;                       // C1 CW total
+    while (theta > 180.0) theta -= 360.0;
+    while (theta <= -180.0) theta += 360.0;
+    long q = lround(theta / 90.0);
+    if (fabs(theta - q * 90.0) < 4.0) theta = q * 90.0;   // snap near quarter turns
+    double fine = theta - q * 90.0;                        // guaranteed |fine| <= 45
+    double orient = fmod(q * 90.0 + 360.0, 360.0);          // 0/90/180/270 CW
+
+    // Un-rotate the projected quad CW by theta about its centroid -> axis-aligned
+    // rect in the MASTER's native (unrotated) pixel space (used for confidence
+    // checks only; C1 crop is computed in Swift from quadPoints + angles).
     cv::Point2f cent{0, 0};
     for (auto &p : proj) { cent.x += p.x / 4.0f; cent.y += p.y / 4.0f; }
-    const double a = -snapped * CV_PI / 180.0;
+    const double a = theta * CV_PI / 180.0;                // CW in y-down coords
     const float ca = (float)cos(a), sa = (float)sin(a);
     std::vector<cv::Point2f> upright;
     for (auto &p : proj) {
         float qx = p.x - cent.x, qy = p.y - cent.y;
-        upright.push_back(cv::Point2f(ca * qx - sa * qy + cent.x, sa * qx + ca * qy + cent.y));
+        upright.push_back(cv::Point2f(ca * qx - sa * qy + cent.x,  sa * qx + ca * qy + cent.y));
     }
-
     double xMin = DBL_MAX, xMax = -DBL_MAX, yMin = DBL_MAX, yMax = -DBL_MAX;
     for (auto &p : upright) {
         p.x = (float)fmax(0.0, fmin((double)p.x, (double)fullW));
@@ -185,25 +183,30 @@ static bool quadConvex(const std::vector<cv::Point2f>& q) {
         xMin = fmin(xMin, p.x); xMax = fmax(xMax, p.x);
         yMin = fmin(yMin, p.y); yMax = fmax(yMax, p.y);
     }
-
     double cropW = xMax - xMin, cropH = yMax - yMin;
     double areaFraction = (cropW * cropH) / ((double)fullW * (double)fullH);
     double refAspect = (double)refH / (double)refW;
-    // In the rotated canvas a +-90 crop swaps width/height relative to master space.
-    double rectAspect = (cropW > 1.0 && cropH > 1.0) ? (refH / refW) / ((double)cropH / (double)cropW) : 0.0;
+    double rectAspect = (cropW > 1.0 && cropH > 1.0) ? (cropH / cropW) : 0.0;
     bool aspectClose = fabs(refAspect - rectAspect) / fmax(refAspect, 1e-6) < 0.15;
 
     double confidence = fmin(1.0, (double)inliers / 60.0);
-    if (quads < 3) confidence *= 0.7;   // thin spatial spread -> less trust
+    if (quads < 3) confidence *= 0.7;
     if (!aspectClose) confidence *= 0.9;
     if (areaFraction < 0.01) confidence *= 0.5;
     if (!convex) confidence *= 0.3;
+
+    NSMutableArray<NSNumber *> *quad = [NSMutableArray arrayWithCapacity:8];
+    for (auto &p : proj) {
+        [quad addObject:@(p.x)]; [quad addObject:@(p.y)];
+    }
 
     OpenCVMatchOutput *out = [OpenCVMatchOutput new];
     out.inliers = inliers;
     out.confidence = confidence;
     out.xMin = xMin; out.xMax = xMax; out.yMin = yMin; out.yMax = yMax;
-    out.rotationDegrees = snapped;
+    out.rotationDegrees = (fabs(fine) < 0.15) ? 0.0 : fine;
+    out.orientationDegrees = orient;
+    out.quadXY = quad;
     out.quadConvex = convex;
     out.areaFraction = areaFraction;
     out.aspectClose = aspectClose;

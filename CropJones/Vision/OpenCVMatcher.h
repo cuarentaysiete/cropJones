@@ -12,7 +12,9 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic) double xMax;
 @property (nonatomic) double yMin;
 @property (nonatomic) double yMax;
-@property (nonatomic) double rotationDegrees; // 0 when |angle| < 0.15
+@property (nonatomic) double rotationDegrees; // fine tilt, (-45,45], C1 CW sign
+@property (nonatomic) double orientationDegrees; // quarter turn 0/90/180/270 CW
+@property (nonatomic) NSArray<NSNumber *> *quadXY;     // crop quad, native full-res top-left: [x0,y0,x1,y1,x2,y2,x3,y3]
 @property (nonatomic) BOOL quadConvex;
 @property (nonatomic) double areaFraction;    // crop area / master area
 @property (nonatomic) BOOL aspectClose;       // crop aspect ~ reference aspect

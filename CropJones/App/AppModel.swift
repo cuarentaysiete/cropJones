@@ -145,7 +145,7 @@ final class AppModel: ObservableObject {
                                                                    fullH: masterDecoded.fullHeight)
                             update = RecordUpdate(idx: idx, referenceName: ref.name, referenceURL: ref.url,
                                                   confidence: max(result.confidence, 0.9),
-                                                  rotation: result.rotationDegrees,
+                                                  rotation: result.orientationDegrees + result.rotationDegrees,
                                                   crop: crop, selectedByDefault: true,
                                                   keepExistingMatchType: true, failureReason: nil,
                                                   inliers: result.inliers,
@@ -153,14 +153,15 @@ final class AppModel: ObservableObject {
                                                   fullHeight: masterDecoded.fullHeight,
                                                   previewRect: CGRect(x: result.xMin, y: result.yMin,
                                                                       width: result.xMax - result.xMin,
-                                                                      height: result.yMax - result.yMin))
+                                                                      height: result.yMax - result.yMin),
+                                                  previewQuad: result.quadXY)
                         } else {
                             update = RecordUpdate(idx: idx, referenceName: ref.name, referenceURL: ref.url,
                                                   confidence: 0, rotation: 0, crop: nil,
                                                   selectedByDefault: false, keepExistingMatchType: true,
                                                   failureReason: "Paired by name, but crop geometry could not be computed.",
                                                   inliers: 0, fullWidth: masterDecoded.fullWidth,
-                                                  fullHeight: masterDecoded.fullHeight, previewRect: nil)
+                                                  fullHeight: masterDecoded.fullHeight, previewRect: nil, previewQuad: nil)
                         }
                     } else {
                         let candidates = refsSnapshot.compactMap { ref -> (ReferenceFile, DecodedImage)? in
@@ -173,7 +174,7 @@ final class AppModel: ObservableObject {
                                                                    fullW: masterDecoded.fullWidth,
                                                                    fullH: masterDecoded.fullHeight)
                             update = RecordUpdate(idx: idx, referenceName: bestRef.name, referenceURL: bestRef.url,
-                                                  confidence: result.confidence, rotation: result.rotationDegrees,
+                                                  confidence: result.confidence, rotation: result.orientationDegrees + result.rotationDegrees,
                                                   crop: crop, selectedByDefault: result.confidence >= 0.6,
                                                   keepExistingMatchType: false, failureReason: nil,
                                                   inliers: result.inliers,
@@ -181,7 +182,8 @@ final class AppModel: ObservableObject {
                                                   fullHeight: masterDecoded.fullHeight,
                                                   previewRect: CGRect(x: result.xMin, y: result.yMin,
                                                                       width: result.xMax - result.xMin,
-                                                                      height: result.yMax - result.yMin))
+                                                                      height: result.yMax - result.yMin),
+                                                  previewQuad: result.quadXY)
                         }
                     }
                     newCtx.bump()
@@ -221,6 +223,7 @@ final class AppModel: ObservableObject {
         let fullWidth: Int
         let fullHeight: Int
         let previewRect: CGRect?
+        let previewQuad: [Double]?
     }
 
     private func applyUpdate(_ u: RecordUpdate) {
@@ -240,6 +243,7 @@ final class AppModel: ObservableObject {
         }
         records[u.idx].crop = u.crop
         records[u.idx].previewRect = u.previewRect
+        records[u.idx].previewQuad = u.previewQuad
         records[u.idx].isSelected = u.selectedByDefault
         records[u.idx].status = .matched
     }
@@ -315,13 +319,14 @@ final class AppModel: ObservableObject {
 
     // MARK: - CSV report
     func exportDryRunReport() {
-        var lines = ["capture_one_file,matched_reference,confidence,center_x,center_y,width,height,rotation"]
+        var lines = ["capture_one_file,matched_reference,confidence,center_x,center_y,width,height,orientation,fine_rotation"]
         for r in records where r.isSelected {
             let c = r.crop
             lines.append([r.masterName, r.referenceName ?? "", String(format: "%.2f", r.confidence),
                           c.map { "\($0.centerX)" } ?? "", c.map { "\($0.centerY)" } ?? "",
                           c.map { "\($0.width)" } ?? "", c.map { "\($0.height)" } ?? "",
-                          String(format: "%.2f", r.rotation)].joined(separator: ","))
+                          String(format: "%.0f", r.crop?.orientationDegrees ?? 0),
+                          String(format: "%.2f", r.crop?.rotationDegrees ?? 0)].joined(separator: ","))
         }
         let panel = NSSavePanel()
         panel.nameFieldStringValue = "cropjones_dry_run_report.csv"

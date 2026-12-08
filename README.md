@@ -120,9 +120,12 @@ cropJones.xcworkspace           open this
    JPG corners far more accurately. Falls back to the homography if the fit
    fails.
 7. Rotation from the linear part averaging both columns:
-   `atan2(M₁₀−M₀₁, M₀₀+M₁₁)`; zeroed below 0.15°, snapped to quarter turns
-   within 4° tolerance, then **folded into (-45, +45]** by ±90 steps because
-   Capture One rejects `|rotation| > 45` (rect + fold are equivalent).
+   `atan2(M₁₀−M₀₁, M₀₀+M₁₁)`. **Capture One stores two separate values**:
+   `orientation` (integer quarter-turns 0/90/180/270, clockwise — what
+   *rotate left/right* buttons change) and `rotation` (fine tilt, hard-limited
+   to ±45°). The fitted ref→master angle is the **negative** of C1's CW display
+   angle, so we negate it, snap near quarter turns (4° tolerance), then split:
+   `q = round(Θ/90)` → orientation, `f = Θ − q·90` (|f| ≤ 45 guaranteed) → rotation.
 8. The four projected corners are **un-rotated about their centroid** by that
    angle, producing an axis-aligned rect in the master's *native* (unrotated)
    space, clamped to `[0,W]×[0,H]`, convexity-checked.
@@ -216,3 +219,7 @@ xcodebuild -project CropJones.xcodeproj -scheme CropJones \
   selectable error text.
 - v1.0.1: rotations > 45° folded into C1's allowed range; preview shows the
   rotated quad; spinner + "Capture One must be open" notice added.
+- v1.0.2: **rotation direction fixed** — C1's `orientation` (quarter turns) and
+  `rotation` (±45 fine tilt) are now written separately with the correct
+  CW-positive sign; preview draws the projected quad polygon on the native
+  master instead of an axis-aligned rect.

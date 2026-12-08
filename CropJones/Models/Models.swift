@@ -30,11 +30,13 @@ struct ReferenceFile: Identifiable {
 struct VisualMatchResult {
     var inliers: Int
     var confidence: Double          // 0...1 from inliers + geometric sanity
-    var xMin: Double                // projected crop quad, scaled to full master
+    var xMin: Double                // upright native-space bbox (checks only)
     var xMax: Double
     var yMin: Double
     var yMax: Double
-    var rotationDegrees: Double     // already zeroed when < 0.15 deg
+    var rotationDegrees: Double     // fine tilt (-45..45), C1 CW-positive
+    var orientationDegrees: Double  // quarter turn 0/90/180/270 CW (C1 `orientation`)
+    var quadXY: [Double]            // crop quad, NATIVE full-res top-left: x0,y0,...,x3,y3
     var quadConvex: Bool
     var areaFraction: Double        // crop area / master area
     var aspectClose: Bool
@@ -46,35 +48,45 @@ struct CropGeometry {
     var centerY: Int
     var width: Int
     var height: Int
-    var rotationDegrees: Double
+    var rotationDegrees: Double     // fine tilt written to adjustments.rotation
+    var orientationDegrees: Double  // quarter turn written to adjustments.orientation
 
-    /// Convert OpenCV top-left full-res bounds to Capture One's bottom-left system.
+    /// Map the native-space crop quad through C1's transform chain
+    /// (orientation CW q*90 -> fine tilt CW f) and take the axis-aligned
+    /// bounding box in the FINAL canvas, then convert to bottom-left coords.
     static func captureOneCrop(from v: VisualMatchResult, fullW: Int, fullH: Int) -> CropGeometry {
-        // xMin..yMax are an axis-aligned rect in the MASTER's unrotated top-left space.
-        let wU = v.xMax - v.xMin, hU = v.yMax - v.yMin
-        let cxU = (v.xMin + v.xMax) / 2.0, cyU = (v.yMin + v.yMax) / 2.0
-        // rotation arrives folded into (-45, 45] by the matcher; |rot| == 90
-        // only via exact quarter turns after folding — handle both cases.
-        let snapped = v.rotationDegrees
-
-        // Map the rect center into the POST-rotation canvas (top-left origin).
-        var outW = Double(fullW), outH = Double(fullH), cxR = cxU, cyR = cyU
-        var cropW = wU, cropH = hU
-        if abs(abs(snapped) - 90) < 1 {
-            outW = Double(fullH); outH = Double(fullW)
-            cropW = hU; cropH = wU
-            if snapped > 0 { cxR = Double(fullH) - cyU; cyR = cxU }
-            else          { cxR = cyU;                cyR = Double(fullW) - cxU }
-        } else if abs(abs(snapped) - 180) < 1 {
-            cxR = Double(fullW) - cxU; cyR = Double(fullH) - cyU
+        let q = Int((v.orientationDegrees / 90.0).rounded()) % 4   // CW quarter turns
+        let f = v.rotationDegrees * .pi / 180.0
+        var oW = Double(fullW), oH = Double(fullH)
+        var pts = stride(from: 0, to: min(v.quadXY.count, 8), by: 2).map { i in
+            CGPoint(x: v.quadXY[i], y: v.quadXY[i + 1])
         }
-
-        // Convert to Capture One's bottom-left centered rectangle.
-        let centerX = Int(round(cxR))
-        let centerY = Int(round(outH - cyR))
-        return CropGeometry(centerX: centerX, centerY: centerY,
-                            width: max(Int(round(cropW)), 1), height: max(Int(round(cropH)), 1),
-                            rotationDegrees: snapped)
+        // Apply quarter turns (top-left coords, y-down). CW90: (x,y)->(H-y, x).
+        for _ in 0..<abs(q) {
+            if q > 0 {
+                pts = pts.map { CGPoint(x: oH - $0.y, y: $0.x) }
+            } else {
+                pts = pts.map { CGPoint(x: $0.y, y: oW - $0.x) }
+            }
+            swap(&oW, &oH)
+        }
+        // Fine tilt CW about canvas center (y-down => standard CCW matrix flips sign).
+        let cx0 = oW / 2, cy0 = oH / 2
+        let cf = cos(f), sf = sin(f)
+        pts = pts.map { p in
+            let dx = p.x - cx0, dy = p.y - cy0
+            return CGPoint(x: cx0 + cf * dx - sf * dy, y: cy0 + sf * dx + cf * dy)  // CW in y-down
+        }
+        let xs = pts.map { $0.x }, ys = pts.map { $0.y }
+        let xMin = max(xs.min() ?? 0, 0), xMax = min(xs.max() ?? oW, oW)
+        let yMin = max(ys.min() ?? 0, 0), yMax = min(ys.max() ?? oH, oH)
+        let cx = (xMin + xMax) / 2, cyTop = (yMin + yMax) / 2
+        return CropGeometry(centerX: Int(cx.rounded()),
+                            centerY: Int((oH - cyTop).rounded()),   // bottom-left origin
+                            width: max(Int((xMax - xMin).rounded()), 1),
+                            height: max(Int((yMax - yMin).rounded()), 1),
+                            rotationDegrees: f == 0 ? 0 : v.rotationDegrees,
+                            orientationDegrees: v.orientationDegrees)
     }
 }
 
@@ -102,6 +114,7 @@ struct MatchRecord: Identifiable {
     var crop: CropGeometry?
     /// Axis-aligned rect in master unrotated full-res top-left space (preview only).
     var previewRect: CGRect?
+    var previewQuad: [Double]?
     var isSelected: Bool = false
     var status: Status = .pending
     var note: String = ""
