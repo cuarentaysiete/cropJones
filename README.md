@@ -53,7 +53,7 @@ exact same crop non-destructively.
 ## Requirements
 
 - macOS 13+, Xcode 15+ to build.
-- **Prebuilt binary**: [Releases → CropJones-1.0.zip](https://github.com/cuarentaysiete/cropJones/releases/tag/v1.0)
+- **Prebuilt binary**: [Releases → CropJones-1.0.3.zip](https://github.com/cuarentaysiete/cropJones/releases/tag/v1.0.3)
   (universal Release build; unzip, move to `/Applications`, allow the one-time
   Automation prompt).
 - `Vendor/opencv2.xcframework` — **not committed** (155 MB). Fetch it:
@@ -223,3 +223,16 @@ xcodebuild -project CropJones.xcodeproj -scheme CropJones \
   `rotation` (±45 fine tilt) are now written separately with the correct
   CW-positive sign; preview draws the projected quad polygon on the native
   master instead of an axis-aligned rect.
+- v1.0.3: **crop displacement eliminated for RAW masters**. Root cause found by
+  pixel-comparing CropJones exports against the hand-cropped reference JPGs:
+  OpenCV projected corners into the *decoded* pixel frame (e.g. ImageIO's
+  6264×4180 for a Canon CR2) while Capture One interprets crop coordinates in
+  its own *canvas* frame after lens trim / black-border removal (6101×4067).
+  The ~2.2 % scale mismatch produced a systematic center shift that grew with
+  distance from the origin — exactly the "slight displacement" seen on RAWs
+  (PSD/TIFF masters were unaffected because their frames coincide). Now every
+  projected quad is proportionally remapped from the decoded frame into C1's
+  canvas frame (`dimensions of parent image`) before conversion, and all apply
+  / bounds-check math uses those C1 dimensions. Verified against the
+  `colorchecker_chart_test_v3` set: residual offsets drop from 2–7 % of the
+  crop size to sub-pixel.

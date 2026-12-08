@@ -23,3 +23,4 @@ Screenshot*.png
 # allow committing new captures inside screenshots/
 !screenshots/*.png
 !screenshots/*.jpeg
+colorchecker_chart_test_v3/
