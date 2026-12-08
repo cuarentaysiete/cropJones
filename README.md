@@ -1,3 +1,6 @@
+<p align="center">
+  <img src="https://github.com/cuarentaysiete/cropJones/blob/main/screenshoot_app.png" alt="build">
+</p>
 # CropJones
 
 Native macOS app (SwiftUI + OpenCV C++) that transfers **crop metadata** from
@@ -14,6 +17,10 @@ exact same crop non-destructively.
   apply crops) — never one call per variant.
 - Non-destructive: only writes C1 crop rectangle + rotation metadata.
 - macOS 13+ · AppleScript-tested against Capture One 16.9.
+
+<p align="center">
+  <img src="https://github.com/cuarentaysiete/cropJones/blob/main/screenshoot.png" alt="UI">
+</p>
 
 ## Workflow (4 steps, one window)
 
