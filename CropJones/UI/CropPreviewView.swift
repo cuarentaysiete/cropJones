@@ -82,6 +82,7 @@ struct CropPreviewView: View {
             if let rect {
                 if let baked = Self.bake(rect: rect, into: cg,
                                          fullWidth: d.fullWidth, fullHeight: d.fullHeight,
+                                         degrees: rec.rotation,
                                          green: trustworthy) {
                     return NSImage(cgImage: baked, size: NSSize(width: cg.width, height: cg.height))
                 }
@@ -112,10 +113,10 @@ struct CropPreviewView: View {
                        provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent)
     }
 
-    /// Draw the crop rect (full-res top-left coords) into an RGBA copy of the
-    /// thumbnail so overlay and image are one single bitmap.
+    /// Draw the crop quad rotated by `degrees` about the rect center, matching
+    /// what C1 will do with the crop+rotation pair. Full-res top-left coords.
     static func bake(rect: CGRect, into cg: CGImage, fullWidth: Int, fullHeight: Int,
-                     green: Bool) -> CGImage? {
+                     degrees: Double, green: Bool) -> CGImage? {
         let w = cg.width, h = cg.height
         guard let cs = CGColorSpace(name: CGColorSpace.sRGB),
               let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8,
@@ -124,27 +125,54 @@ struct CropPreviewView: View {
         ctx.draw(cg, in: CGRect(x: 0, y: 0, width: w, height: h))
         let sx = CGFloat(w) / CGFloat(max(fullWidth, 1))
         let sy = CGFloat(h) / CGFloat(max(fullHeight, 1))
-        // top-left space -> CG bottom-left origin
         let r = CGRect(x: rect.minX * sx,
                        y: CGFloat(h) - rect.maxY * sy,
                        width: rect.width * sx, height: rect.height * sy)
         let color = green ? NSColor.systemGreen : NSColor.systemRed
-        // RED mask = area that will be CUT AWAY (outside the crop rect).
-        ctx.setFillColor(NSColor.systemRed.withAlphaComponent(0.22).cgColor)
-        ctx.fill(CGRect(x: 0, y: 0, width: w, height: h))
-        // Re-draw untouched pixels inside the crop rect, then light tint + border.
+        let path = CGMutablePath()
+        var quad: [CGPoint] = []
+        if abs(degrees) >= 0.15 {
+            let c = CGPoint(x: r.midX, y: r.midY)
+            let a = -degrees * .pi / 180   // C1 rotates CCW; CG is bottom-left
+            let cosA = cos(a), sinA = sin(a)
+            quad = [CGPoint(x: r.minX, y: r.minY), CGPoint(x: r.maxX, y: r.minY),
+                    CGPoint(x: r.maxX, y: r.maxY), CGPoint(x: r.minX, y: r.maxY)].map { pt in
+                let dx = pt.x - c.x, dy = pt.y - c.y
+                return CGPoint(x: c.x + dx * cosA - dy * sinA, y: c.y + dx * sinA + dy * cosA)
+            }
+            path.move(to: quad[0])
+            for pt in quad.dropFirst() { path.addLine(to: pt) }
+            path.closeSubpath()
+        } else {
+            path.addRect(r)
+        }
+        // RED mask = everything that will be CUT AWAY (whole bitmap minus quad).
+        let maskPath = CGMutablePath()
+        maskPath.addRect(CGRect(x: 0, y: 0, width: w, height: h))
+        if abs(degrees) >= 0.15 {
+            maskPath.addPath(path)
+            ctx.setFillColor(NSColor.systemRed.withAlphaComponent(0.22).cgColor)
+            ctx.addPath(maskPath)
+            ctx.fillPath(using: .evenOdd)
+        } else {
+            ctx.setFillColor(NSColor.systemRed.withAlphaComponent(0.22).cgColor)
+            ctx.fill(CGRect(x: 0, y: 0, width: w, height: h))
+        }
+        // Re-draw untouched pixels inside the crop path, tint + border.
         ctx.saveGState()
-        ctx.clip(to: r)
+        ctx.addPath(path)
+        ctx.clip()
         ctx.draw(cg, in: CGRect(x: 0, y: 0, width: w, height: h))
         ctx.restoreGState()
         ctx.setFillColor(color.withAlphaComponent(0.10).cgColor)
-        ctx.fill(r)
+        ctx.addPath(path); ctx.fillPath()
         ctx.setStrokeColor(color.cgColor)
         ctx.setLineWidth(2)
-        ctx.addRect(r)
-        ctx.strokePath()
+        ctx.addPath(path); ctx.strokePath()
         return ctx.makeImage()
     }
+
+    
 
     /// Draw the REFERENCE capsule INTO the bitmap so it stays glued to the
     /// image at every window size (a SwiftUI overlay floats in the pane).

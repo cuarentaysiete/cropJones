@@ -72,7 +72,12 @@ struct ContentView: View {
     // MARK: Step 2
     private var step2FetchAnalyze: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("Step 2 — Match with Capture One").font(.headline)
+            HStack(spacing: 6) {
+                Text("Step 2 — Match with Capture One").font(.headline)
+                Image(systemName: "info.circle.fill").foregroundStyle(.secondary)
+                Text("Capture One must be open with the session loaded")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
             HStack {
                 Spacer()
                 Button("Match with Capture One Selection") { model.runAnalysis() }
@@ -85,7 +90,11 @@ struct ContentView: View {
             }
             if model.busy || !model.records.isEmpty {
                 ProgressView(value: Double(model.progressDone), total: Double(max(model.progressTotal, 1)))
-                Text(model.statusText).font(.caption).foregroundStyle(.secondary)
+                HStack(spacing: 8) {
+                    if model.busy { ProgressView().controlSize(.small) }
+                    Text(model.statusText).font(.caption).foregroundStyle(.secondary)
+                    if model.busy { Text("Working…").font(.caption2).foregroundStyle(.tertiary) }
+                }
             }
             Toggle(isOn: $model.includeAllVariants) {
                 Text("Use all variants in the document (instead of my selection)").font(.caption)

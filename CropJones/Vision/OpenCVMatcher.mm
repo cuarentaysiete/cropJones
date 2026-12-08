@@ -143,6 +143,8 @@ static bool quadConvex(const std::vector<cv::Point2f>& q) {
     bool convex = quadConvex(proj);
 
     // Rotation estimate from the linear part of H, wrapped to (-180,180].
+    const double cands4[4] = {0.0, 90.0, -90.0, 180.0};
+    double bestD = 1e9;
     double angleRaw = 0.0;
     // Average both columns of the linear part: two independent rotation
     // estimates; summing their vectors before atan2 cancels shear noise.
@@ -154,12 +156,14 @@ static bool quadConvex(const std::vector<cv::Point2f>& q) {
     } else {
         angleRaw = atan2(H.at<float>(1, 0), H.at<float>(0, 0)) * 180.0 / CV_PI;
     }
-    // Snap to quarter turns when close; Capture One handles those cleanly.
-    const double cands[5] = {0.0, 90.0, -90.0, 180.0, -180.0};
-    double snapped = angleRaw, bestD = 1e9;
-    for (double c : cands) { double d = fabs(angleRaw - c); if (d < bestD) { bestD = d; snapped = c; } }
-    if (bestD > 4.0) snapped = angleRaw;          // genuine small tilt, keep raw
+    // Keep continuous rotation; snap only near quarter turns (C1 stores those
+    // cleanly). Capture One rejects |rotation| > 45: fold any larger angle
+    // back into (-45, 45] — the rect + fold is visually equivalent.
+    double snapped = angleRaw;
+    for (double c : cands4) { double d = fabs(angleRaw - c); if (d < 4.0 && d < bestD) { bestD = d; snapped = c; } }
     if (fabs(snapped) < 0.15) snapped = 0.0;
+    while (snapped > 45.0) snapped -= 90.0;
+    while (snapped <= -45.0) snapped += 90.0;
 
     // Un-rotate the quad about its centroid so the crop rect is axis-aligned
     // in the MASTER's native (unrotated) pixel space. The bounding box of the
@@ -186,9 +190,7 @@ static bool quadConvex(const std::vector<cv::Point2f>& q) {
     double areaFraction = (cropW * cropH) / ((double)fullW * (double)fullH);
     double refAspect = (double)refH / (double)refW;
     // In the rotated canvas a +-90 crop swaps width/height relative to master space.
-    double rectAspect = (fabs(fabs(snapped) - 90.0) < 1.0 && cropW > 1.0)
-                        ? (cropW / cropH)
-                        : ((cropW > 1.0) ? (cropH / cropW) : 0.0);
+    double rectAspect = (cropW > 1.0 && cropH > 1.0) ? (refH / refW) / ((double)cropH / (double)cropW) : 0.0;
     bool aspectClose = fabs(refAspect - rectAspect) / fmax(refAspect, 1e-6) < 0.15;
 
     double confidence = fmin(1.0, (double)inliers / 60.0);
