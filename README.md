@@ -92,7 +92,7 @@ CropJones/
 │   ├── ContentView.swift       4-step layout, drop zone, Table, alerts
 │   ├── MatchRowView.swift      row badge/confidence/tick
 │   └── CropPreviewView.swift   bitmap-composited overlays (see UI notes)
-├── CropJones.icns              app icon (source: ../icon.jpeg)
+├── CropJones.icns              app icon (source: ./screenshots/icon.jpeg)
 Info.plist                      custom (GENERATE_INFOPLIST_FILE = NO)
 CropJones.xcodeproj             hand-written, PBXFileSystemSynchronizedRootGroup
 cropJones.xcworkspace           open this
