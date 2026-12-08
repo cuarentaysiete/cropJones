@@ -53,7 +53,7 @@ exact same crop non-destructively.
 ## Requirements
 
 - macOS 13+, Xcode 15+ to build.
-- **Prebuilt binary**: [Releases → CropJones-1.0.3.zip](https://github.com/cuarentaysiete/cropJones/releases/tag/v1.0.3)
+- **Prebuilt binary**: [Releases → CropJones-1.0.4.zip](https://github.com/cuarentaysiete/cropJones/releases/tag/v1.0.4)
   (universal Release build; unzip, move to `/Applications`, allow the one-time
   Automation prompt).
 - `Vendor/opencv2.xcframework` — **not committed** (155 MB). Fetch it:
@@ -236,3 +236,11 @@ xcodebuild -project CropJones.xcodeproj -scheme CropJones \
   / bounds-check math uses those C1 dimensions. Verified against the
   `colorchecker_chart_test_v3` set: residual offsets drop from 2–7 % of the
   crop size to sub-pixel.
+- v1.0.4: **final displacement fix — translation, not scaling**. Re-measuring
+  the v1.0.3 exports against the hand-cropped refs showed the center was now
+  exact but every crop ~2 % too small: the decoded RAW frame (6240×4160) and
+  C1's canvas share the *same pixel density* — the canvas is simply the decoded
+  frame trimmed by symmetric black/lens margins (e.g. −139×−93 px total).
+  The remap therefore translates native geometry by half the margin difference
+  ((canvasW−decodedW)/2, (canvasH−decodedH)/2) instead of scaling it. PSD/TIFF
+  masters are unaffected (zero shift).

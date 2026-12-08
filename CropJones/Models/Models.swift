@@ -41,18 +41,21 @@ struct VisualMatchResult {
     var areaFraction: Double        // crop area / master area
     var aspectClose: Bool
 
-    /// Proportionally remap all native-space geometry from a decoded pixel frame
-    /// into Capture One's canvas frame (RAW files differ by lens trim / margins).
+    /// Remap native-space geometry from the decoded pixel frame into Capture
+    /// One's canvas frame. Both frames share the same pixel density; C1's
+    /// canvas is the decoded frame trimmed by symmetric black/lens margins,
+    /// so the mapping is a pure translation of half the margin difference.
+    /// (v1.0.3 used proportional scaling — that shrank crops ~2%; fixed here.)
     func remapped(toW: Int, toH: Int, fromW: Int, fromH: Int) -> VisualMatchResult {
-        guard fromW > 0, fromH > 0, toW > 0, toH > 0,
-              abs(Double(toW) / Double(fromW) - 1) > 0.002 ||
-              abs(Double(toH) / Double(fromH) - 1) > 0.002 else { return self }
-        let sx = Double(toW) / Double(fromW), sy = Double(toH) / Double(fromH)
+        guard fromW > 0, fromH > 0, toW > 0, toH > 0 else { return self }
+        let dx = (Double(toW) - Double(fromW)) / 2.0
+        let dy = (Double(toH) - Double(fromH)) / 2.0
+        guard abs(dx) > 0.5 || abs(dy) > 0.5 else { return self }
         var r = self
         r.quadXY = stride(from: 0, to: quadXY.count, by: 2).flatMap { i in
-            [quadXY[i] * sx, quadXY[i + 1] * sy]
+            [quadXY[i] + dx, quadXY[i + 1] + dy]
         }
-        r.xMin *= sx; r.xMax *= sx; r.yMin *= sy; r.yMax *= sy
+        r.xMin += dx; r.xMax += dx; r.yMin += dy; r.yMax += dy
         return r
     }
 }
