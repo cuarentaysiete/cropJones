@@ -16,7 +16,27 @@ struct MasterVariant: Identifiable {
     let path: String           // POSIX path on disk
     let width: Int             // full pixel dims reported by C1
     let height: Int
+    var rotation: Double = 0       // adjustments.rotation (fine tilt, CW deg)
+    var orientation: Double = 0    // adjustments.orientation (quarter turn CW deg)
     var id: String { variantID }
+
+    /// Capture One reports canvas dims in the ROTATED display space: a fine
+    /// tilt expands the canvas to the rotated image's bounding box, and a
+    /// quarter turn swaps width/height. Apply resets rotation first, so all
+    /// crop math must happen in the UNROTATED canvas frame — invert here.
+    var unrotatedDims: (w: Int, h: Int) {
+        var W = Double(width), H = Double(height)
+        let q = Int((orientation / 90.0).rounded()) % 4
+        if q == 1 || q == 3 { swap(&W, &H) }
+        let f = rotation * .pi / 180.0
+        let c = cos(f), s = sin(f)
+        let det = c * c - s * s
+        guard abs(det) > 0.05 else { return (Int(W.rounded()), Int(H.rounded())) }
+        // bbox of uW×uH rotated by f: W' = uW·c + uH·s ; H' = uW·s + uH·c
+        let uW = (W * c - H * s) / det
+        let uH = (H * c - W * s) / det
+        return (max(1, Int(uW.rounded())), max(1, Int(uH.rounded())))
+    }
 }
 
 // MARK: - Reference JPG found in the dropped folder

@@ -53,7 +53,7 @@ exact same crop non-destructively.
 ## Requirements
 
 - macOS 13+, Xcode 15+ to build.
-- **Prebuilt binary**: [Releases → CropJones-1.0.4.zip](https://github.com/cuarentaysiete/cropJones/releases/tag/v1.0.4)
+- **Prebuilt binary**: [Releases → CropJones-1.0.5.zip](https://github.com/cuarentaysiete/cropJones/releases/tag/v1.0.5)
   (universal Release build; unzip, move to `/Applications`, allow the one-time
   Automation prompt).
 - `Vendor/opencv2.xcframework` — **not committed** (155 MB). Fetch it:
@@ -244,3 +244,13 @@ xcodebuild -project CropJones.xcodeproj -scheme CropJones \
   The remap therefore translates native geometry by half the margin difference
   ((canvasW−decodedW)/2, (canvasH−decodedH)/2) instead of scaling it. PSD/TIFF
   masters are unaffected (zero shift).
+- v1.0.5: **rotated masters fixed — un-rotate the canvas before mapping**.
+  Capture One reports `dimensions of parent image` in the *rotated display*
+  space: a fine tilt expands the canvas to the rotated image's bounding box
+  and a quarter turn swaps width/height. Apply resets rotation to 0 first,
+  so crops must live in the *unrotated* frame. The fetch script now also
+  reads `rotation` and `orientation` from `adjustments`; CropJones inverts
+  the bbox expansion (`uW = (W·cos f − H·sin f)/cos²f−sin²f`, axis swap for
+  ±90) to recover the true canvas — e.g. img_8946's tilted 6536×4756 maps
+  back to exactly 6101×4068, and the predicted crop (cx 2073, w 3264,
+  h 2176) matches the hand-made Capture One values within 1 px.
