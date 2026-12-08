@@ -1,6 +1,7 @@
 <p align="center">
   <img src="https://github.com/cuarentaysiete/cropJones/blob/main/screenshoot_app.png" alt="build">
 </p>
+
 # CropJones
 
 Native macOS app (SwiftUI + OpenCV C++) that transfers **crop metadata** from
