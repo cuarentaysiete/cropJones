@@ -32,6 +32,15 @@ exact same crop non-destructively.
   <img src="screenshot.png" alt="CropJones UI" width="760">
 </p>
 
+<h3 align="center">Gallery</h3>
+<p align="center">
+  <img src="example1.png" alt="Example match 1" width="700"><br>
+  <img src="example2.png" alt="Example match 2" width="700"><br>
+  <img src="example3.png" alt="Example match 3" width="700"><br>
+  <img src="C1_crops.png" alt="Crops applied in Capture One" width="700"><br>
+  <img src="crop_refs_folder.png" alt="Reference folder of cropped JPGs" width="420">
+</p>
+
 ## Workflow (4 steps, one window)
 
 1. **Reference folder** — drop the folder of cropped JPGs or press *Choose*.
