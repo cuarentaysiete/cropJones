@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="screenshot_app.png" alt="Release build artifact" width="520">
+  <img src="screenshots/screenshot_app.png" alt="Release build artifact" width="520">
 </p>
 
 <p align="center">
@@ -29,10 +29,11 @@ exact same crop non-destructively.
 - macOS 13+ · AppleScript-tested against Capture One 16.9.
 
 <p align="center">
-  <img src="example1.png" alt="Example match 1" width="100%"><br>
-  <img src="example2.png" alt="Example match 2" width="100%"><br>
-  <img src="example3.png" alt="Example match 3" width="100%"><br>Crops applied in Capture One<br>
-  <img src="C1_crops.png" alt="Crops applied in Capture One" width="700"><br>
+  <img src="screenshots/example1.png" alt="Example match 1" width="100%"><br>
+  <img src="screenshots/example2.png" alt="Example match 2" width="100%"><br>
+  <img src="screenshots/example3.png" alt="Example match 3" width="100%"><br>
+  <em>Crops applied in Capture One</em><br>
+  <img src="screenshots/C1_crops.png" alt="Crops applied in Capture One" width="100%"><br>
 </p>
 
 ## Workflow (4 steps, one window)
