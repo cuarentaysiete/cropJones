@@ -24,3 +24,4 @@ Screenshot*.png
 !screenshots/*.png
 !screenshots/*.jpeg
 colorchecker_chart_test_v3/
+!screenshots/*.jpg

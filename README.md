@@ -33,20 +33,20 @@ exact same crop non-destructively.
   references, all at 100% confidence. The preview bakes the projected crop
   into the master thumbnail: green = kept, red = cut away, plus the
   reference itself for side-by-side checking.</em><br>
-  <img src="screenshots/example1.png" alt="Example match 1" width="100%"><br>
+  <img src="screenshots/example1.jpg" alt="Example match 1" width="100%"><br>
   <em>A portrait crop transferred onto a landscape scan.</em><br>
-  <img src="screenshots/example2.png" alt="Example match 2" width="100%"><br>
+  <img src="screenshots/example2.jpg" alt="Example match 2" width="100%"><br>
   <em>A tilted reference (−5.1°): the preview draws the projected quad
   polygon instead of an axis-aligned box, so you see exactly which pixels
   survive.</em><br>
-  <img src="screenshots/example3.png" alt="Example match 3" width="100%"><br>
+  <img src="screenshots/example3.jpg" alt="Example match 3" width="100%"><br>
   <em>RAW masters (Canon CR2) with the three matching tiers visible in one
   run — Exact Name, ID Match and Visual Match — including a quarter-turned
   variant (285.1°).</em><br>
-  <img src="screenshots/example4.png" alt="RAW masters, mixed match tiers" width="100%"><br>
+  <img src="screenshots/example4.jpg" alt="RAW masters, mixed match tiers" width="100%"><br>
   <em>Crops applied in Capture One — the same editorial session after
   Apply; crops and tilts land on every variant.</em><br>
-  <img src="screenshots/C1_crops.png" alt="Crops applied in Capture One" width="100%"><br>
+  <img src="screenshots/C1_crops.jpg" alt="Crops applied in Capture One" width="100%"><br>
 </p>
 
 ## Workflow (4 steps, one window)
