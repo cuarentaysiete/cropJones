@@ -325,9 +325,14 @@ final class AppModel: ObservableObject {
             let f = abs(c.rotationDegrees) * .pi / 180.0
             let wF = uW * cos(f) + uH * sin(f)
             let hF = uW * sin(f) + uH * cos(f)
-            let halfW = Double(max(c.centerX, Int(wF) - c.centerX))
-            let halfH = Double(max(c.centerY, Int(hF) - c.centerY))
-            if Double(c.width) / 2 + halfW > wF || Double(c.height) / 2 + halfH > hF {
+            // Plain edge test: a crop is in bounds iff both edges sit inside
+            // the canvas. The old `w/2 + max(cx, W-cx) > W` formula flagged
+            // perfectly valid off-center crops as "exceeds image bounds".
+            let left  = Double(c.centerX) - Double(c.width)  / 2
+            let right = Double(c.centerX) + Double(c.width)  / 2
+            let bot   = Double(c.centerY) - Double(c.height) / 2   // bottom-left origin
+            let top   = Double(c.centerY) + Double(c.height) / 2
+            if left < -1 || right > wF + 1 || bot < -1 || top > hF + 1 {
                 problems.append("\(r.masterName): crop exceeds image bounds")
             }
         }

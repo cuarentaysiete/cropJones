@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/cuarentaysiete/cropJones/releases/tag/v1.0.7"><img src="https://img.shields.io/badge/release-v1.0.7-blue?logo=github" alt="release"></a>
+  <a href="https://github.com/cuarentaysiete/cropJones/releases/tag/v1.0.8"><img src="https://img.shields.io/badge/release-v1.0.8-blue?logo=github" alt="release"></a>
   <img src="https://img.shields.io/badge/platform-macOS%2013%2B%20(universal%20arm64%20%2BX86_64)-lightgrey?logo=apple" alt="platform">
   <img src="https://img.shields.io/badge/Swift-5-orange?logo=swift" alt="swift">
   <img src="https://img.shields.io/badge/C%2B%2B%20/%20OpenCV-5.0-blueviolet?logo=cplusplus" alt="opencv">
@@ -53,7 +53,7 @@ exact same crop non-destructively.
 ## Requirements
 
 - macOS 13+, Xcode 15+ to build.
-- **Prebuilt binary**: [Releases → CropJones-1.0.7.zip](https://github.com/cuarentaysiete/cropJones/releases/tag/v1.0.7)
+- **Prebuilt binary**: [Releases → CropJones-1.0.8.zip](https://github.com/cuarentaysiete/cropJones/releases/tag/v1.0.8)
   (universal Release build; unzip, move to `/Applications`, allow the one-time
   Automation prompt).
 - `Vendor/opencv2.xcframework` — **not committed** (155 MB). Fetch it:
@@ -285,3 +285,19 @@ xcodebuild -project CropJones.xcodeproj -scheme CropJones \
   abort the whole batch — failures are collected and reported per variant.
   Live Apply test on SCAN_DAY03_EDITORIAL_0304 (tilt 2.34°): C1 accepts
   rotation + final-canvas crop {1041,722,1651,1284}, exit 0, no errors.
+
+- v1.0.8: **three production bugs fixed**. (1) The Apply script emitted
+  `-2741 syntax error` because per-variant `try / on error errText number errNum`
+  blocks confuse Capture One's dictionary parser; the handler is gone and each
+  variant now writes plainly inside a single `tell current document`. Bounds
+  safety comes from clamping in `CropGeometry.captureOneCrop`, not from
+  AppleScript error catching. (2) Matching no longer analyzes every reference
+  JPG against every variant: a new prefix tier pairs masters with suffixed
+  refs (`SCAN_..._0088` ↔ `SCAN_..._0088-crop_reference.JPG`, `img_8945` ↔
+  `img_8945_A.jpg`) deterministically, and the SIFT visual fallback only
+  considers refs sharing a numeric token with the master name, so unrelated
+  files in the folder cannot cross-pair. (3) Dry Run falsely reported
+  "crop exceeds image bounds" for off-center crops (0088, 0219): the check
+  used `w/2 + max(cx, W−cx) > W`, which fails whenever the crop touches an
+  edge asymmetrically even when fully inside. Replaced with a plain edge test
+  (`cx ± w/2` and `cy ± h/2` within the final canvas).

@@ -56,7 +56,11 @@ enum FileMatcher {
         return out
     }
 
-    /// Runs Levels 1 & 2 over the records in place. Returns updated records;
+    // MARK: Level 1b — base-name prefix match
+    /// References often carry suffixes: `MASTER_0088-crop_reference.JPG`,
+    /// `img_8945_A.jpg`. If exactly one unclaimed ref shares the master's
+    /// base name as a prefix (or vice versa), pair them deterministically.
+    /// Runs Levels 1, 1b & 2 over the records in place. Returns updated records;
     /// anything still `.none` needs the visual fallback.
     static func applyNameAndTokenCascade(records: [MatchRecord],
                                          references: [ReferenceFile]) -> [MatchRecord] {
@@ -69,6 +73,24 @@ enum FileMatcher {
             let key = baseName(recs[i].masterName)
             if let ref = refByName.first(where: { baseName($0.key) == key })?.value,
                remainingRefs.contains(ref.url.path) {
+                recs[i].referenceURL = ref.url
+                recs[i].referenceName = ref.name
+                recs[i].matchType = .exactName
+                recs[i].confidence = 1.0
+                recs[i].isSelected = true
+                remainingRefs.remove(ref.url.path)
+            }
+        }
+
+        // Level 1b: unique prefix pairing (master base is a prefix of the ref
+        // base, e.g. `scan_day03_editorial_0088` ⊂ `..._0088-crop_reference`).
+        for i in recs.indices where recs[i].matchType == .none {
+            let key = baseName(recs[i].masterName)
+            let hits = references.filter {
+                remainingRefs.contains($0.url.path) &&
+                (baseName($0.name).hasPrefix(key) || key.hasPrefix(baseName($0.name)))
+            }
+            if hits.count == 1, let ref = hits.first {
                 recs[i].referenceURL = ref.url
                 recs[i].referenceName = ref.name
                 recs[i].matchType = .exactName
@@ -107,14 +129,19 @@ enum FileMatcher {
         return recs
     }
 
-    /// Level 3: SIFT visual fallback for one master against all still-unclaimed refs.
-    /// Picks the candidate with the highest valid RANSAC inlier count.
+    /// Level 3: SIFT visual fallback for one master against still-unclaimed refs
+    /// that share at least one numeric token with the master name. Without a
+    /// shared token the candidate is skipped entirely — this stops the app from
+    /// analyzing every JPG in the folder against every variant and cross-pairing
+    /// unrelated files. Picks the candidate with the highest valid inlier count.
     static func visualMatch(for record: MatchRecord,
                             masterDecoded: DecodedImage,
                             candidateRefs: [(ReferenceFile, DecodedImage)],
                             engine: VisionEngine) -> (ReferenceFile, VisualMatchResult)? {
+        let masterTok = tokens(from: record.masterName)
         var best: (ReferenceFile, VisualMatchResult)?
         for (ref, refDecoded) in candidateRefs {
+            guard !masterTok.isDisjoint(with: tokens(from: ref.name)) else { continue }
             guard let result = engine.match(reference: refDecoded, againstMaster: masterDecoded) else { continue }
             if best == nil || result.inliers > best!.1.inliers {
                 best = (ref, result)
