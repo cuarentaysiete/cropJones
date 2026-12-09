@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/cuarentaysiete/cropJones/releases/tag/v1.0.10"><img src="https://img.shields.io/badge/release-v1.0.10-blue?logo=github" alt="release"></a>
+  <a href="https://github.com/cuarentaysiete/cropJones/releases/tag/v1.0.11"><img src="https://img.shields.io/badge/release-v1.0.11-blue?logo=github" alt="release"></a>
   <img src="https://img.shields.io/badge/platform-macOS%2013%2B%20(universal%20arm64%20%2BX86_64)-lightgrey?logo=apple" alt="platform">
   <img src="https://img.shields.io/badge/Swift-5-orange?logo=swift" alt="swift">
   <img src="https://img.shields.io/badge/C%2B%2B%20/%20OpenCV-5.0-blueviolet?logo=cplusplus" alt="opencv">
@@ -86,6 +86,8 @@ Native macOS app, **SwiftUI + OpenCV C++** through an Objective-C++ wrapper.
    the reference image. The *Format* menu above the table selects or deselects
    every row of one file type at once (TIFF / JPG / DNG …) — useful when the
    same shot exists in several formats and you only want the crop on one.
+   If a row was not solved, click its badge: you can pair it with a reference
+   of your choosing, or draw the crop by hand over the master thumbnail.
 4. **Dry Run / Apply** — Dry Run simulates everything and exports a CSV of the
    crops that would be written, without touching Capture One. Apply writes the
    real crops (it asks for confirmation above 25 variants).
@@ -99,7 +101,7 @@ token (9056_27, IMG_4021, any 4+ digit run) → SIFT visual match`, on a bounded
 **To use it:** macOS 13 or later, Capture One 16.9 (tested) and the prebuilt
 app — no terminal, no Python, no install helper:
 
-- [Releases → CropJones-1.0.10.zip](https://github.com/cuarentaysiete/cropJones/releases/tag/v1.0.10)
+- [Releases → CropJones-1.0.11.zip](https://github.com/cuarentaysiete/cropJones/releases/tag/v1.0.11)
   (universal Release build, Apple silicon + Intel). Unzip, drag to
   `/Applications`, open it. The first time you press Apply, macOS asks for
   permission to control Capture One — allow it once.
@@ -369,3 +371,23 @@ xcodebuild -project CropJones.xcodeproj -scheme CropJones \
   in the results with its row count — "Select all TIFF (12)", "Deselect all
   JPG (4)", plus Select/Deselect all. Lets you apply crops to one format at a
   time when the same shots exist as JPEG, TIFF and RAW variants.
+
+- v1.0.11: **hand overrides — pairing and manual crops**. When the matcher
+  cannot solve a shot you are no longer stuck. Clicking the badge on any row
+  opens a menu with four actions:
+  * *Set crop manually…* — an editor sheet over the master thumbnail: drag the
+    green box (or its four corners) or type left/top/width/height in master
+    pixels, choose a quarter turn and a fine tilt, and see the exact Capture
+    One values that will be written before you commit. The kept area keeps the
+    size you draw; rotation only relocates its centre, matching the convention
+    of automatic results (a bounding-box expansion would silently enlarge the
+    crop ~10% at 7°).
+  * *Assign reference* — pair the master with a JPG from the folder (or any
+    file on disk) and recompute geometry through the normal SIFT path. If the
+    pairing is right but the crop still cannot be solved, the row says so and
+    points at the manual editor.
+  * *Retry visual match* — re-run matching for one row against every reference.
+  * *Clear pairing*.
+  Hand-decided rows get an orange *Hand-paired* / *Manual crop* badge, are
+  auto-selected for Apply, and the Dry Run CSV gained a `source` column so you
+  can tell machine matches from human ones after the fact.

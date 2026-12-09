@@ -68,7 +68,160 @@ final class AppModel: ObservableObject {
         for i in records.indices { records[i].isSelected = selected }
     }
 
+    /// Reference JPGs found in the dropped folder, kept so the UI can offer
+    /// them in the "assign reference by hand" menu even after matching ended.
+    @Published var referenceFiles: [ReferenceFile] = []
+    /// Row currently shown in the manual crop editor (variantID).
+    @Published var editingVariantID: String? = nil
+
     func cancel() { ctx?.cancel() }
+
+    // MARK: - Manual overrides (A: pairing, B: crop)
+
+    func recordIndex(_ variantID: String) -> Int? { records.firstIndex { $0.variantID == variantID } }
+
+    /// A) Pair this master with a reference the matcher did not pick, then
+    /// recompute geometry against it. If SIFT still cannot solve the crop, the
+    /// pairing is kept and the row says so — the manual editor is then the way in.
+    func assignReference(variantID: String, to refURL: URL) {
+        guard let idx = recordIndex(variantID), !busy else { return }
+        records[idx].referenceURL = refURL
+        records[idx].referenceName = refURL.lastPathComponent
+        records[idx].matchType = .manualPair
+        records[idx].isManual = true
+        records[idx].status = .pending
+        records[idx].note = "Recomputing…"
+        computeGeometry(idx: idx, markManual: true)
+    }
+
+    /// A) Re-run visual matching for one row against every reference in the
+    /// folder (used when the automatic pass ran out of time or was cancelled).
+    func retryVisualMatch(variantID: String) {
+        guard let idx = recordIndex(variantID), !busy else { return }
+        records[idx].status = .pending
+        records[idx].note = "Searching…"
+        computeGeometry(idx: idx, markManual: false)
+    }
+
+    /// A) Drop the pairing and any crop back to the untouched state.
+    func clearPairing(variantID: String) {
+        guard let idx = recordIndex(variantID) else { return }
+        records[idx].referenceName = nil
+        records[idx].referenceURL = nil
+        records[idx].matchType = .none
+        records[idx].confidence = 0
+        records[idx].rotation = 0
+        records[idx].crop = nil
+        records[idx].previewRect = nil
+        records[idx].previewQuad = nil
+        records[idx].isSelected = false
+        records[idx].isManual = false
+        records[idx].status = .noMatch
+        records[idx].note = ""
+    }
+
+    /// B) Accept a hand-drawn / hand-typed crop for a row.
+    func commitManualCrop(variantID: String, draft: ManualCropDraft) {
+        guard let idx = recordIndex(variantID) else { return }
+        let rec = records[idx]
+        guard rec.fullWidth > 0, rec.fullHeight > 0 else {
+            records[idx].note = "Capture One reported no canvas size for this variant."
+            return
+        }
+        let crop = draft.geometry(fullW: rec.fullWidth, fullH: rec.fullHeight)
+        records[idx].crop = crop
+        records[idx].orientation = draft.orientation
+        records[idx].fineRotation = draft.fine
+        records[idx].rotation = draft.orientation + draft.fine
+        records[idx].previewRect = draft.rect
+        records[idx].previewQuad = nil
+        records[idx].matchType = .manualCrop
+        records[idx].isManual = true
+        records[idx].isSelected = true
+        records[idx].status = .matched
+        records[idx].note = "Manual crop"
+        editingVariantID = nil
+    }
+
+    /// Shared single-row geometry pass used by assign/retry. Runs off the main
+    /// actor so a big RAW decode never freezes the table.
+    private func computeGeometry(idx: Int, markManual: Bool) {
+        guard idx < records.count else { return }
+        let rec = records[idx]
+        let loader = self.loader
+        let refs = self.referenceFiles
+        busy = true
+        Task.detached(priority: .userInitiated) { [loader] in
+            let engine = VisionEngine()
+            let outcome = Self.solveSingle(record: rec, references: refs, loader: loader, engine: engine)
+            await MainActor.run {
+                self.busy = false
+                guard let i = self.recordIndex(rec.variantID) else { return }
+                self.applySingle(i: i, outcome: outcome, markManual: markManual)
+            }
+        }
+    }
+
+    /// Decode master + candidate references and try each until one solves.
+    nonisolated static func solveSingle(record rec: MatchRecord,
+                                        references: [ReferenceFile],
+                                        loader: ImageLoader,
+                                        engine: VisionEngine) -> SingleOutcome {
+        guard let masterDecoded = try? loader.loadWithSIPSFallback(url: URL(fileURLWithPath: rec.masterPath))
+        else { return .decodeFailed }
+        let c1W = rec.fullWidth, c1H = rec.fullHeight
+        // Preferred pair first (explicit assignment), then every other reference.
+        let ordered: [ReferenceFile] = rec.referenceURL.map { u in
+            references.filter { $0.url == u } + references.filter { $0.url != u }
+        } ?? references
+        for ref in ordered {
+            guard let rd = try? loader.loadWithSIPSFallback(url: ref.url) else { continue }
+            guard let result = engine.match(reference: rd, againstMaster: masterDecoded) else { continue }
+            let res = result.remapped(toW: c1W, toH: c1H,
+                                      fromW: masterDecoded.fullWidth, fromH: masterDecoded.fullHeight)
+            let crop = CropGeometry.captureOneCrop(from: res, fullW: c1W, fullH: c1H)
+            return .solved(ref: ref, result: result, crop: crop,
+                           rect: CGRect(x: res.xMin, y: res.yMin,
+                                        width: res.xMax - res.xMin, height: res.yMax - res.yMin),
+                           quad: res.quadXY)
+        }
+        return .noGeometry(masterDecoded: masterDecoded)
+    }
+
+    enum SingleOutcome {
+        case decodeFailed
+        case noGeometry(masterDecoded: DecodedImage)
+        case solved(ref: ReferenceFile, result: VisualMatchResult, crop: CropGeometry,
+                    rect: CGRect, quad: [Double])
+    }
+
+    private func applySingle(i: Int, outcome: SingleOutcome, markManual: Bool) {
+        switch outcome {
+        case .decodeFailed:
+            records[i].status = .failed
+            records[i].note = "Could not decode the master file. Convert it to TIFF/PNG and retry."
+        case .noGeometry:
+            records[i].status = .failed
+            records[i].note = markManual
+                ? "Paired by hand, but the crop could not be matched. Use 'Set crop manually…'."
+                : "No reference in the folder produced enough feature matches."
+        case .solved(let ref, let result, let crop, let rect, let quad):
+            records[i].referenceName = ref.name
+            records[i].referenceURL = ref.url
+            records[i].confidence = max(result.confidence, markManual ? 0.9 : result.confidence)
+            records[i].orientation = result.orientationDegrees
+            records[i].fineRotation = result.rotationDegrees
+            records[i].rotation = result.orientationDegrees + result.rotationDegrees
+            records[i].crop = crop
+            records[i].previewRect = rect
+            records[i].previewQuad = quad
+            records[i].status = .matched
+            records[i].isSelected = true
+            records[i].note = markManual ? "Hand-paired · inliers \(result.inliers)"
+                                         : "inliers \(result.inliers)"
+            if markManual { records[i].isManual = true; records[i].matchType = .manualPair }
+        }
+    }
 
     // MARK: - Step 1: reference folder
     func setReferenceFolder(_ url: URL) {
@@ -76,6 +229,7 @@ final class AppModel: ObservableObject {
         referenceFolder = url
         let refs = scanReferences(in: url)
         referenceCount = refs.count
+        referenceFiles = refs
         records = []
         bannerText = nil
         summaryText = nil
@@ -104,6 +258,7 @@ final class AppModel: ObservableObject {
             do {
                 let variants = try bridge.fetchSelectedVariants(includeAll: includeAll)
                 let refs = self.scanReferences(in: folder)   // nonisolated func
+                await MainActor.run { self.referenceFiles = refs }
                 await MainActor.run {
                     newCtx.setTotal(variants.count)
                     self.progressTotal = variants.count
@@ -267,6 +422,10 @@ final class AppModel: ObservableObject {
         if !u.keepExistingMatchType { records[u.idx].matchType = .visualMatch }
         records[u.idx].confidence = u.confidence
         records[u.idx].rotation = u.rotation
+        if let c = u.crop {
+            records[u.idx].orientation = c.orientationDegrees
+            records[u.idx].fineRotation = c.rotationDegrees
+        }
         records[u.idx].note = "inliers \(u.inliers)"
         if let reason = u.failureReason {
             records[u.idx].status = .failed
@@ -362,10 +521,11 @@ final class AppModel: ObservableObject {
 
     // MARK: - CSV report
     func exportDryRunReport() {
-        var lines = ["capture_one_file,matched_reference,confidence,center_x,center_y,width,height,orientation,fine_rotation"]
+        var lines = ["capture_one_file,matched_reference,source,confidence,center_x,center_y,width,height,orientation,fine_rotation"]
         for r in records where r.isSelected {
             let c = r.crop
-            lines.append([r.masterName, r.referenceName ?? "", String(format: "%.2f", r.confidence),
+            lines.append([r.masterName, r.referenceName ?? "", r.matchType.rawValue,
+                          String(format: "%.2f", r.confidence),
                           c.map { "\($0.centerX)" } ?? "", c.map { "\($0.centerY)" } ?? "",
                           c.map { "\($0.width)" } ?? "", c.map { "\($0.height)" } ?? "",
                           String(format: "%.0f", r.crop?.orientationDegrees ?? 0),

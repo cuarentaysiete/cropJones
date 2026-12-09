@@ -27,6 +27,11 @@ struct ContentView: View {
         } message: {
             Text("You are about to modify crop metadata for more than 25 variants in Capture One. Continue?")
         }
+        .sheet(item: Binding(
+            get: { model.editingVariantID.map { IDWrapper(id: $0) } },
+            set: { model.editingVariantID = $0?.id })) { wrapper in
+            ManualCropEditor(model: model, variantID: wrapper.id)
+        }
     }
 
     // MARK: Step 1
@@ -129,7 +134,7 @@ struct ContentView: View {
             }
             Table($model.records, selection: $model.selectedRecordID) {
                 TableColumn("Matches") { $record in
-                    MatchRowView(record: $record,
+                    MatchRowView(record: $record, model: model,
                                  isSelected: model.selectedRecordID == record.id)
                         .padding(.vertical, 2)
                 }
@@ -183,3 +188,6 @@ struct ContentView: View {
         }
     }
 }
+
+/// SwiftUI `sheet(item:)` needs Identifiable; this wraps a bare variant id.
+struct IDWrapper: Identifiable { let id: String }

@@ -1,7 +1,9 @@
 import SwiftUI
+import AppKit
 
 struct MatchRowView: View {
     @Binding var record: MatchRecord
+    @ObservedObject var model: AppModel
     let isSelected: Bool
 
     var body: some View {
@@ -25,13 +27,47 @@ struct MatchRowView: View {
         .background(isSelected ? Color.blue.opacity(0.12) : Color.clear)
     }
 
+    /// The badge doubles as the entry point for hand overrides: clicking it
+    /// opens pairing / manual-crop actions for this single row. A plain Text
+    /// would be a dead target, so the capsule is wrapped in a menu button.
     private var badge: some View {
-        Text(record.matchType.rawValue)
-            .font(.caption2.bold())
-            .padding(.horizontal, 6).padding(.vertical, 3)
-            .background(Capsule().fill(badgeColor.opacity(0.2)))
-            .foregroundStyle(badgeColor)
-            .frame(width: 96)
+        Menu {
+            Button("Set crop manually…") { model.editingVariantID = record.variantID }
+                .disabled(record.fullWidth < 1)
+            Divider()
+            Section("Assign reference") {
+                ForEach(model.referenceFiles) { ref in
+                    Button(ref.name) {
+                        model.assignReference(variantID: record.variantID, to: ref.url)
+                    }
+                }
+                if !model.referenceFiles.isEmpty { Divider() }
+                Button("Choose file from disk…") { pickReference() }
+            }
+            Button("Retry visual match") { model.retryVisualMatch(variantID: record.variantID) }
+            Divider()
+            Button("Clear pairing", role: .destructive) { model.clearPairing(variantID: record.variantID) }
+                .disabled(record.referenceName == nil && record.crop == nil)
+        } label: {
+            Text(record.matchType.rawValue)
+                .font(.caption2.bold())
+                .padding(.horizontal, 6).padding(.vertical, 3)
+                .background(Capsule().fill(badgeColor.opacity(0.2)))
+                .foregroundStyle(badgeColor)
+                .frame(width: 96)
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+    }
+
+    private func pickReference() {
+        let panel = NSOpenPanel()
+        panel.allowedFileTypes = ["jpg", "jpeg"]
+        panel.allowsMultipleSelection = false
+        panel.canChooseDirectories = false
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        model.assignReference(variantID: record.variantID, to: url)
     }
 
     private var badgeColor: Color {
@@ -39,6 +75,7 @@ struct MatchRowView: View {
         case .exactName: return .green
         case .idMatch: return .blue
         case .visualMatch: return .purple
+        case .manualPair, .manualCrop: return .orange
         case .none: return .secondary
         }
     }

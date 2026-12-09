@@ -6,6 +6,10 @@ enum MatchType: String {
     case exactName = "Exact Name"
     case idMatch = "ID Match"
     case visualMatch = "Visual Match"
+    /// Reference chosen by hand; geometry recomputed by the matcher.
+    case manualPair = "Hand-paired"
+    /// Crop drawn / typed by hand; no matching involved.
+    case manualCrop = "Manual crop"
     case none = "No match found"
 }
 
@@ -158,6 +162,64 @@ struct CropGeometry {
     }
 }
 
+// MARK: - Manual crop draft (human-decided, no matching involved)
+
+/// A crop the user drew or typed. Coordinates live in the master's UNROTATED
+/// full-res pixel space with top-left origin — the same space the matcher
+/// produces — so `manualCrop` can reuse the whole C1 conversion path.
+struct ManualCropDraft: Equatable {
+    var rect: CGRect              // axis-aligned kept area, master px, unrotated
+    var orientation: Double       // quarter turn CW written to adjustments.orientation
+    var fine: Double              // tilt in (-45,45) written to adjustments.rotation
+
+    /// Convert to Capture One coordinates.
+    ///
+    /// Convention matches the automatic path exactly: the kept area keeps its
+    /// width/height in the FINAL (post-rotation) canvas and only its CENTRE is
+    /// transported by the quarter turn + tilt transform. Feeding the rect as a
+    /// synthetic quad into `captureOneCrop` would instead take the bounding box
+    /// of the rotated rectangle, silently enlarging the crop by ~10% at 7°.
+    func geometry(fullW: Int, fullH: Int) -> CropGeometry {
+        let ori = (orientation / 90.0).rounded() * 90
+        let q = Int((ori / 90.0).rounded()) % 4
+        let fineClamped = max(-45, min(45, fine))
+        let f = fineClamped * .pi / 180.0
+
+        // Canvas the master has in its unrotated frame, then the final one.
+        var oW = Double(fullW), oH = Double(fullH)
+        var c = CGPoint(x: rect.midX, y: rect.midY)
+        var w = Double(rect.width), h = Double(rect.height)
+        for _ in 0..<abs(q) {
+            if q > 0 { c = CGPoint(x: oH - c.y, y: c.x) } else { c = CGPoint(x: c.y, y: oW - c.x) }
+            swap(&oW, &oH)
+            swap(&w, &h)                       // quarter turn swaps the axes
+        }
+        let cf = cos(f), sf = sin(f)
+        let acf = abs(cf), asf = abs(sf)
+        let wF = oW * acf + oH * asf, hF = oW * asf + oH * acf
+        let mx = (wF - oW) / 2, my = (hF - oH) / 2
+        let cx0 = oW / 2, cy0 = oH / 2
+        let dx = c.x - cx0, dy = c.y - cy0
+        c = CGPoint(x: cx0 + cf * dx - sf * dy + mx,   // CW in y-down
+                    y: cy0 + sf * dx + cf * dy + my)
+
+        var wC = Int(min(max(w.rounded(), 1), wF))
+        var hC = Int(min(max(h.rounded(), 1), hF))
+        var cxR = Int(c.x.rounded())
+        var cyTop = c.y
+        // Keep the box inside the final canvas.
+        if CGFloat(cxR) - CGFloat(wC) / 2 < 0 { cxR = wC / 2 }
+        if CGFloat(cxR) + CGFloat(wC) / 2 > wF { cxR = Int(wF) - wC / 2 }
+        if cyTop - CGFloat(hC) / 2 < 0 { cyTop = CGFloat(hC) / 2 }
+        if cyTop + CGFloat(hC) / 2 > hF { cyTop = hF - CGFloat(hC) / 2 }
+        let cyBL = Int((hF - cyTop).rounded())
+        return CropGeometry(centerX: max(0, cxR), centerY: max(0, cyBL),
+                            width: max(1, wC), height: max(1, hC),
+                            rotationDegrees: f == 0 ? 0 : fineClamped,
+                            orientationDegrees: ori)
+    }
+}
+
 // MARK: - One row in the review table
 struct MatchRecord: Identifiable {
     enum Status: String {
@@ -178,7 +240,11 @@ struct MatchRecord: Identifiable {
     var referenceURL: URL?
     var matchType: MatchType = .none
     var confidence: Double = 0
+    /// Total CW angle shown in the table badge (orientation + fine tilt).
     var rotation: Double = 0
+    /// Split parts, so the editor can pre-fill its own fields from a match.
+    var orientation: Double = 0
+    var fineRotation: Double = 0
     var crop: CropGeometry?
     /// Axis-aligned rect in master unrotated full-res top-left space (preview only).
     var previewRect: CGRect?
@@ -186,6 +252,10 @@ struct MatchRecord: Identifiable {
     var isSelected: Bool = false
     var status: Status = .pending
     var note: String = ""
+    /// Pairing / crop was decided by a human, not by the matcher. Manual rows
+    /// are applied like any other row, but they carry this flag so the badge,
+    /// the CSV and the reviewer can tell provenance apart.
+    var isManual: Bool = false
 
     var id: String { variantID }
 
