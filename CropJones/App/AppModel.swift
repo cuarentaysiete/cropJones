@@ -114,10 +114,14 @@ final class AppModel: ObservableObject {
                 let cores = max(1, ProcessInfo.processInfo.activeProcessorCount)
                 let engine = VisionEngine()
                 let hasAnyRef = !decodedSnapshot.isEmpty
+                // Refs already claimed by name/token cascade — exclude from visual fallback.
+                let claimedRefPaths = Set(recs.compactMap { $0.referenceURL?.path })
+                let unclaimedRefs = refsSnapshot.filter { !claimedRefPaths.contains($0.url.path) }
+                let hasUnclaimedRefs = !unclaimedRefs.isEmpty
                 var needGeometry: [Int] = []
                 var skipped = 0
                 for i in recs.indices {
-                    if recs[i].referenceURL != nil || hasAnyRef { needGeometry.append(i) }
+                    if recs[i].referenceURL != nil || hasUnclaimedRefs { needGeometry.append(i) }
                     else {
                         recs[i].status = .failed
                         recs[i].note = "No reference JPGs found in folder."
@@ -171,7 +175,9 @@ final class AppModel: ObservableObject {
                                                   inliers: 0, previewRect: nil, previewQuad: nil)
                         }
                     } else {
+                        // Visual fallback: exclude refs already claimed by name/token.
                         let candidates = refsSnapshot.compactMap { ref -> (ReferenceFile, DecodedImage)? in
+                            guard !claimedRefPaths.contains(ref.url.path) else { return nil }
                             guard let d = decodedSnapshot[ref.url.path] else { return nil }
                             return (ref, d)
                         }

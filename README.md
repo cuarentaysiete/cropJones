@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/cuarentaysiete/cropJones/releases/tag/v1.0"><img src="https://img.shields.io/badge/release-v1.0-blue?logo=github" alt="release"></a>
+  <a href="https://github.com/cuarentaysiete/cropJones/releases/tag/v1.0.7"><img src="https://img.shields.io/badge/release-v1.0.7-blue?logo=github" alt="release"></a>
   <img src="https://img.shields.io/badge/platform-macOS%2013%2B%20(universal%20arm64%20%2BX86_64)-lightgrey?logo=apple" alt="platform">
   <img src="https://img.shields.io/badge/Swift-5-orange?logo=swift" alt="swift">
   <img src="https://img.shields.io/badge/C%2B%2B%20/%20OpenCV-5.0-blueviolet?logo=cplusplus" alt="opencv">
@@ -53,7 +53,7 @@ exact same crop non-destructively.
 ## Requirements
 
 - macOS 13+, Xcode 15+ to build.
-- **Prebuilt binary**: [Releases → CropJones-1.0.6.zip](https://github.com/cuarentaysiete/cropJones/releases/tag/v1.0.6)
+- **Prebuilt binary**: [Releases → CropJones-1.0.7.zip](https://github.com/cuarentaysiete/cropJones/releases/tag/v1.0.7)
   (universal Release build; unzip, move to `/Applications`, allow the one-time
   Automation prompt).
 - `Vendor/opencv2.xcframework` — **not committed** (155 MB). Fetch it:
@@ -270,3 +270,18 @@ xcodebuild -project CropJones.xcodeproj -scheme CropJones \
   AppleScript round-trip on img_8945 stores {2147,4953,1809,1206} with no
   error; the new img_8946 prediction lands on the ideal center derived from
   export pixel-offsets.
+- v1.0.7: **small tilts (1–4°) are no longer erased**. The editorial_test_v2
+  scan batch exposed the root cause: the quarter-turn snap in the matcher
+  tested `|θ − q·90| < 4°` for *every* q — including q = 0 — so any genuine
+  tilt under 4° was snapped to exactly 0°, the crop quad was never un-tilted,
+  and its bounding box came out inflated (e.g. a −2.34° reference produced
+  a 1707×1357 untilted crop instead of the true 1660×1291). The snap now
+  fires only near real quarter turns (q ≠ 0). Full-resolution ground-truth
+  verification of all six editorial cases confirms the matcher itself was
+  always correct (uniform scale 1.333, stable angles +5.06°/−2.34°, crops
+  inside master bounds); the CLI harness running the exact app pipeline now
+  reproduces those values within ±1 px on every case. Apply also gained
+  per-variant `try / on error` blocks so one rejected write can no longer
+  abort the whole batch — failures are collected and reported per variant.
+  Live Apply test on SCAN_DAY03_EDITORIAL_0304 (tilt 2.34°): C1 accepts
+  rotation + final-canvas crop {1041,722,1651,1284}, exit 0, no errors.

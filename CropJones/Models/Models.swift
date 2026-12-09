@@ -138,10 +138,21 @@ struct CropGeometry {
         let xMin = max(xs.min() ?? 0, 0), xMax = min(xs.max() ?? wF, wF)
         let yMin = max(ys.min() ?? 0, 0), yMax = min(ys.max() ?? hF, hF)
         let cx = (xMin + xMax) / 2, cyTop = (yMin + yMax) / 2
-        return CropGeometry(centerX: Int(cx.rounded()),
-                            centerY: Int((hF - cyTop).rounded()),   // bottom-left origin in FINAL canvas
-                            width: max(Int((xMax - xMin).rounded()), 1),
-                            height: max(Int((yMax - yMin).rounded()), 1),
+        var wC = Int((xMax - xMin).rounded())
+        var hC = Int((yMax - yMin).rounded())
+        var cxR = Int(cx.rounded())
+        var cyBL = Int((hF - cyTop).rounded())   // bottom-left origin in FINAL canvas
+        // Clamp the crop rect to stay within the final canvas [0, wF] x [0, hF].
+        if wC > Int(wF) { wC = Int(wF) }
+        if hC > Int(hF) { hC = Int(hF) }
+        if cxR - wC / 2 < 0 { cxR = wC / 2 }
+        if cxR + wC / 2 > Int(wF) { cxR = Int(wF) - wC / 2 }
+        if cyBL - hC / 2 < 0 { cyBL = hC / 2 }
+        if cyBL + hC / 2 > Int(hF) { cyBL = Int(hF) - hC / 2 }
+        return CropGeometry(centerX: max(0, cxR),
+                            centerY: max(0, cyBL),
+                            width: max(1, wC),
+                            height: max(1, hC),
                             rotationDegrees: f == 0 ? 0 : v.rotationDegrees,
                             orientationDegrees: v.orientationDegrees)
     }
