@@ -16,10 +16,9 @@
 **Crop your master files with the crops you already approved on reference
 JPGs — no manual re-cropping, no Photoshop, nothing destroyed.**
 
-*(Scroll down for the technical section; the first part is written for
-photographers, retouchers and illustrators.)*
+*(Scroll down for the technical section)*
 
-## What it actually does for you
+## What it actually does
 
 You get back a folder of small JPGs — from the stylist, the art director, the
 client — already cropped the way the final images should look. Meanwhile the
@@ -46,12 +45,8 @@ A portrait crop taken from a landscape scan? A shot tilted 5°? CropJones
 detects it and transfers it. You review the preview — **green = kept,
 red = cut away** — side by side with the reference, then apply.
 
-**Who it's for:** retouchers and studio managers who receive approved crops;
-photographers who frame on laptop JPGs and need the same framing on RAW
-masters; illustrators and designers moving crops between low-res proofs and
-full-res originals.
 
-## How it works, in three sentences
+## How it works
 
 The app compares each reference JPG against its master using **SIFT feature
 matching** (OpenCV), fits the geometry robustly with RANSAC, and converts the
@@ -61,7 +56,7 @@ visual matching, which reports a confidence score you can see per row. Because
 the analysis happens on the image content, it keeps working when the reference
 is renamed, downscaled, or cropped to 20% of the frame.
 
-## Gallery — what you actually see
+## Gallery
 
 <table>
 <tr>
