@@ -99,6 +99,9 @@ struct ContentView: View {
             Toggle(isOn: $model.includeAllVariants) {
                 Text("Use all variants in the document (instead of my selection)").font(.caption)
             }.toggleStyle(.checkbox)
+            Toggle(isOn: $model.preferHighQualityMaster) {
+                Text("Only match the highest-quality version when an image exists in several formats (skip JPEG/PNG siblings)").font(.caption)
+            }.toggleStyle(.checkbox)
         }
     }
 

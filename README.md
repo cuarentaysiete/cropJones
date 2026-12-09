@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/cuarentaysiete/cropJones/releases/tag/v1.0.8"><img src="https://img.shields.io/badge/release-v1.0.8-blue?logo=github" alt="release"></a>
+  <a href="https://github.com/cuarentaysiete/cropJones/releases/tag/v1.0.9"><img src="https://img.shields.io/badge/release-v1.0.9-blue?logo=github" alt="release"></a>
   <img src="https://img.shields.io/badge/platform-macOS%2013%2B%20(universal%20arm64%20%2BX86_64)-lightgrey?logo=apple" alt="platform">
   <img src="https://img.shields.io/badge/Swift-5-orange?logo=swift" alt="swift">
   <img src="https://img.shields.io/badge/C%2B%2B%20/%20OpenCV-5.0-blueviolet?logo=cplusplus" alt="opencv">
@@ -53,7 +53,7 @@ exact same crop non-destructively.
 ## Requirements
 
 - macOS 13+, Xcode 15+ to build.
-- **Prebuilt binary**: [Releases → CropJones-1.0.8.zip](https://github.com/cuarentaysiete/cropJones/releases/tag/v1.0.8)
+- **Prebuilt binary**: [Releases → CropJones-1.0.9.zip](https://github.com/cuarentaysiete/cropJones/releases/tag/v1.0.9)
   (universal Release build; unzip, move to `/Applications`, allow the one-time
   Automation prompt).
 - `Vendor/opencv2.xcframework` — **not committed** (155 MB). Fetch it:
@@ -301,3 +301,14 @@ xcodebuild -project CropJones.xcodeproj -scheme CropJones \
   used `w/2 + max(cx, W−cx) > W`, which fails whenever the crop touches an
   edge asymmetrically even when fully inside. Replaced with a plain edge test
   (`cx ± w/2` and `cy ± h/2` within the final canvas).
+
+- v1.0.9: **multi-format masters are all recognized**. The name cascade used to
+  *consume* each reference, so when an image existed as both a JPEG and a
+  TIFF/RAW variant, whichever record was listed first claimed the ref and the
+  other one never got analyzed (TIFF silently left unmatched). Pairing is now
+  non-exclusive — every variant independently pairs with its reference by exact
+  base name, closest prefix (`img_8945` prefers `img_8945.jpg` over
+  `img_8945_A.jpg`), or unique numeric token, so all formats receive their
+  crop. A new optional checkbox, "Only match the highest-quality version",
+  additionally skips plain JPEG/PNG records when a RAW/TIFF/PSD sibling of the
+  same shot is present.

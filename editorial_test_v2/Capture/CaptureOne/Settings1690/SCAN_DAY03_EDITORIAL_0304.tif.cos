@@ -24,7 +24,7 @@
 	<VAR Engine="1300">
 		<E K="LowResProcessCounter" V="2" />
 		<E K="ProductID" V="FileSystemTiff" />
-		<E K="SyncProcessCounter" V="26" />
+		<E K="SyncProcessCounter" V="30" />
 		<E K="UUID" V="8AEF7A0B-392C-4A52-823B-CC23C39543C0" />
 		<DL>
 			<E K="AIDenoiseAmount" V="50" />
@@ -157,8 +157,8 @@
 			<E K="WhiteRecovery" V="0" />
 		</DL>
 		<AL>
-			<E K="Crop" V="1013.7607421875;761.183166503906;1651.416015625;1284.32421875" />
-			<E K="Rotation" V="2.33999991416931" />
+			<E K="Crop" V="1012.79174804688;762.237976074219;1653.27490234375;1285.76977539062" />
+			<E K="Rotation" V="2.34100008010864" />
 		</AL>
 		<PHS>
 			<PH>

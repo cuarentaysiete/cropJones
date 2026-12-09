@@ -24,7 +24,7 @@
 	<VAR Engine="1300">
 		<E K="LowResProcessCounter" V="1" />
 		<E K="ProductID" V="FileSystemTiff" />
-		<E K="SyncProcessCounter" V="21" />
+		<E K="SyncProcessCounter" V="23" />
 		<E K="UUID" V="075A9718-BAE4-4443-A91C-9EB3F9623599" />
 		<DL>
 			<E K="AIDenoiseAmount" V="50" />
@@ -97,7 +97,7 @@
 			<E K="LensOpticCenterEnabled" V="0" />
 			<E K="LensShift" V="-2.42481189841016e+22" />
 			<E K="LensShiftDirection" V="1.40129846432482e-45" />
-			<E K="LensShiftXY" V="5.60519385729927e-45;0" />
+			<E K="LensShiftXY" V="0;0" />
 			<E K="LensTilt" V="0" />
 			<E K="LensTiltDirection" V="0" />
 			<E K="Midtone" V="0;0;0;0" />
@@ -156,7 +156,9 @@
 			<E K="WhiteBalance" V="1;1;1" />
 			<E K="WhiteRecovery" V="0" />
 		</DL>
-		<AL />
+		<AL>
+			<E K="Crop" V="1291.00048828125;969.001403808594;2088;1566" />
+		</AL>
 		<PHS>
 			<PH>
 				<E K="URL" V="file:///Users/danielplateado/.mlx-serve/workspace/cropJones/editorial_test_v2/Output/SCAN_DAY03_EDITORIAL_0088.jpg" />

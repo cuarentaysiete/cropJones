@@ -56,74 +56,69 @@ enum FileMatcher {
         return out
     }
 
-    // MARK: Level 1b — base-name prefix match
-    /// References often carry suffixes: `MASTER_0088-crop_reference.JPG`,
-    /// `img_8945_A.jpg`. If exactly one unclaimed ref shares the master's
-    /// base name as a prefix (or vice versa), pair them deterministically.
+    /// Master format quality: when several variants of the same shot exist
+    /// (e.g. a JPEG proxy and the TIFF/RAW master), every one of them may pair
+    /// with the SAME reference — pairing is no longer exclusive, so a JPEG that
+    /// happens to be listed first cannot starve the TIFF out of its crop.
+    static func masterQuality(_ fileName: String) -> Int {
+        switch (fileName as NSString).pathExtension.lowercased() {
+        case "cr2", "cr3", "nef", "arw", "raf", "orf", "rw2", "dng", "raw": return 3
+        case "psd", "tif", "tiff": return 2
+        default: return 1   // jpg/png/etc.
+        }
+    }
+
     /// Runs Levels 1, 1b & 2 over the records in place. Returns updated records;
     /// anything still `.none` needs the visual fallback.
     static func applyNameAndTokenCascade(records: [MatchRecord],
                                          references: [ReferenceFile]) -> [MatchRecord] {
         var recs = records
-        var remainingRefs = Set(references.map { $0.url.path })
-        let refByName = Dictionary(uniqueKeysWithValues: references.map { ($0.name.lowercased(), $0) })
+        let refBases = references.map { (base: baseName($0.name), ref: $0) }
 
-        // Level 1: exact base name
+        func assign(_ i: Int, _ ref: ReferenceFile, _ type: MatchType, _ conf: Double) {
+            recs[i].referenceURL = ref.url
+            recs[i].referenceName = ref.name
+            recs[i].matchType = type
+            recs[i].confidence = conf
+            recs[i].isSelected = true
+        }
+
+        // Level 1: exact base name (non-exclusive: siblings can share the ref)
         for i in recs.indices {
             let key = baseName(recs[i].masterName)
-            if let ref = refByName.first(where: { baseName($0.key) == key })?.value,
-               remainingRefs.contains(ref.url.path) {
-                recs[i].referenceURL = ref.url
-                recs[i].referenceName = ref.name
-                recs[i].matchType = .exactName
-                recs[i].confidence = 1.0
-                recs[i].isSelected = true
-                remainingRefs.remove(ref.url.path)
+            if let hit = refBases.first(where: { $0.base == key }) {
+                assign(i, hit.ref, .exactName, 1.0)
             }
         }
 
-        // Level 1b: unique prefix pairing (master base is a prefix of the ref
-        // base, e.g. `scan_day03_editorial_0088` ⊂ `..._0088-crop_reference`).
+        // Level 1b: prefix pairing. References often carry suffixes
+        // (`SCAN_..._0088-crop_reference.JPG`, `img_8945_A.jpg`). Pick the
+        // candidate whose base name is closest in length to the master's, so
+        // `img_8945` prefers `img_8945.jpg` over `img_8945_A.jpg`.
         for i in recs.indices where recs[i].matchType == .none {
             let key = baseName(recs[i].masterName)
-            let hits = references.filter {
-                remainingRefs.contains($0.url.path) &&
-                (baseName($0.name).hasPrefix(key) || key.hasPrefix(baseName($0.name)))
-            }
-            if hits.count == 1, let ref = hits.first {
-                recs[i].referenceURL = ref.url
-                recs[i].referenceName = ref.name
-                recs[i].matchType = .exactName
-                recs[i].confidence = 1.0
-                recs[i].isSelected = true
-                remainingRefs.remove(ref.url.path)
+            let hits = refBases.filter { $0.base.hasPrefix(key) || key.hasPrefix($0.base) }
+            if let best = hits.min(by: { abs($0.base.count - key.count) < abs($1.base.count - key.count) }) {
+                assign(i, best.ref, .exactName, 0.95)
             }
         }
 
-        // Level 2: unique shared capture token
+        // Level 2: shared capture token, resolved to the closest-named ref
         var refTokens: [String: Set<String>] = [:]   // token -> ref paths
-        for ref in references where remainingRefs.contains(ref.url.path) {
+        for ref in references {
             for t in tokens(from: ref.name) { refTokens[t, default: []].insert(ref.url.path) }
         }
         for i in recs.indices where recs[i].matchType == .none {
             let masterTok = tokens(from: recs[i].masterName)
-            var candidates: [String] = []
+            var candidates: Set<String> = []
             for t in masterTok {
-                // token must be unique on the reference side
                 if let owners = refTokens[t], owners.count == 1, let path = owners.first {
-                    candidates.append(path)
+                    candidates.insert(path)
                 }
             }
-            let unique = Set(candidates)
-            if unique.count == 1, let path = unique.first,
-               let ref = references.first(where: { $0.url.path == path }),
-               remainingRefs.contains(path) {
-                recs[i].referenceURL = ref.url
-                recs[i].referenceName = ref.name
-                recs[i].matchType = .idMatch
-                recs[i].confidence = 0.9
-                recs[i].isSelected = true
-                remainingRefs.remove(path)
+            if candidates.count == 1, let path = candidates.first,
+               let ref = references.first(where: { $0.url.path == path }) {
+                assign(i, ref, .idMatch, 0.9)
             }
         }
         return recs
