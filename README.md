@@ -416,5 +416,11 @@ xcodebuild -project CropJones.xcodeproj -scheme CropJones \
     follows the cursor 1:1.
   * **Apply now verifies itself.** The same AppleScript run reads each variant's
     crop back from Capture One and CropJones compares it with what it sent. Any
-    row C1 silently altered (usually a tilted or quarter-turned crop clamped to
-    the image bounds) is listed after applying instead of passing unnoticed.
+    row C1 silently altered is listed after applying instead of passing unnoticed.
+  * **Tilted crops no longer lose pixels.** Capture One never crops into the
+    black border a tilt creates: it keeps our centre and shrinks the rect until
+    all four corners sit inside the rotated image parallelogram. CropJones now
+    performs that same shrink itself, so what it writes is what C1 stores.
+    Editorial `SCAN_DAY03_EDITORIAL_0304` (tilt 2.34°) previously sent
+    1660x1291 and C1 kept 1651x1284; it now sends 1652x1285 and the read-back
+    matches to 1 px.

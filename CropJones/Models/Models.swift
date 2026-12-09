@@ -142,17 +142,52 @@ struct CropGeometry {
         let xMin = max(xs.min() ?? 0, 0), xMax = min(xs.max() ?? wF, wF)
         let yMin = max(ys.min() ?? 0, 0), yMax = min(ys.max() ?? hF, hF)
         let cx = (xMin + xMax) / 2, cyTop = (yMin + yMax) / 2
-        var wC = Int((xMax - xMin).rounded())
-        var hC = Int((yMax - yMin).rounded())
+        var wD = xMax - xMin, hD = yMax - yMin
+
+        // Capture One never crops into the black border created by a tilt: it
+        // keeps our centre but shrinks the rect until its four corners fall
+        // INSIDE the rotated image parallelogram. Doing the same shrink here
+        // means what we write is exactly what C1 stores (the post-apply
+        // read-back then reports no drift) instead of silently losing pixels.
+        if abs(f) > 1e-6 || q != 0 {
+            func fwd(_ p: CGPoint) -> CGPoint {
+                var pp = p
+                for _ in 0..<abs(q) {
+                    if q > 0 { pp = CGPoint(x: oH - pp.y, y: pp.x) } else { pp = CGPoint(x: pp.y, y: oW - pp.x) }
+                }
+                let dx = pp.x - cx0, dy = pp.y - cy0
+                return CGPoint(x: cx0 + cf * dx - sf * dy + mx, y: cy0 + sf * dx + cf * dy + my)
+            }
+            // The image itself, in FINAL canvas coordinates: a parallelogram.
+            let poly = [fwd(CGPoint(x: 0, y: 0)), fwd(CGPoint(x: oW, y: 0)),
+                        fwd(CGPoint(x: oW, y: oH)), fwd(CGPoint(x: 0, y: oH))]
+            func inside(_ r: CGRect) -> Bool {
+                let corners = [r.origin, CGPoint(x: r.maxX, y: r.origin.y),
+                               CGPoint(x: r.maxX, y: r.maxY), CGPoint(x: r.origin.x, y: r.maxY)]
+                return corners.allSatisfy { pt in
+                    poly.indices.allSatisfy { i in
+                        let a = poly[i], b = poly[(i + 1) % 4]
+                        return (b.x - a.x) * (pt.y - a.y) - (b.y - a.y) * (pt.x - a.x) >= -0.5
+                    }
+                }
+            }
+            let base = CGRect(x: cx - wD / 2, y: cyTop - hD / 2, width: wD, height: hD)
+            if !inside(base) {
+                // Largest centred rect (same aspect) that fits the parallelogram.
+                var lo = 0.0, hi = 1.0
+                for _ in 0..<24 {
+                    let mid = (lo + hi) / 2
+                    if inside(CGRect(x: cx - wD * mid / 2, y: cyTop - hD * mid / 2,
+                                     width: wD * mid, height: hD * mid)) { lo = mid } else { hi = mid }
+                }
+                wD *= lo
+                hD *= lo
+            }
+        }
+        var wC = Int(wD.rounded())
+        var hC = Int(hD.rounded())
         var cxR = Int(cx.rounded())
         var cyBL = Int((hF - cyTop).rounded())   // bottom-left origin in FINAL canvas
-        // Clamp the crop rect to stay within the final canvas [0, wF] x [0, hF].
-        if wC > Int(wF) { wC = Int(wF) }
-        if hC > Int(hF) { hC = Int(hF) }
-        if cxR - wC / 2 < 0 { cxR = wC / 2 }
-        if cxR + wC / 2 > Int(wF) { cxR = Int(wF) - wC / 2 }
-        if cyBL - hC / 2 < 0 { cyBL = hC / 2 }
-        if cyBL + hC / 2 > Int(hF) { cyBL = Int(hF) - hC / 2 }
         return CropGeometry(centerX: max(0, cxR),
                             centerY: max(0, cyBL),
                             width: max(1, wC),
