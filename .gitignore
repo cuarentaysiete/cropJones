@@ -25,3 +25,7 @@ Screenshot*.png
 !screenshots/*.jpeg
 colorchecker_chart_test_v3/
 !screenshots/*.jpg
+
+# private client test imagery (never commit)
+editorial_test_v2/
+colorchecker_chart_test_v3/
