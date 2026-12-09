@@ -29,10 +29,23 @@ exact same crop non-destructively.
 - macOS 13+ · AppleScript-tested against Capture One 16.9.
 
 <p align="center">
+  <em>Editorial batch — six scanned TIFF masters paired with their crop
+  references, all at 100% confidence. The preview bakes the projected crop
+  into the master thumbnail: green = kept, red = cut away, plus the
+  reference itself for side-by-side checking.</em><br>
   <img src="screenshots/example1.png" alt="Example match 1" width="100%"><br>
+  <em>A portrait crop transferred onto a landscape scan.</em><br>
   <img src="screenshots/example2.png" alt="Example match 2" width="100%"><br>
+  <em>A tilted reference (−5.1°): the preview draws the projected quad
+  polygon instead of an axis-aligned box, so you see exactly which pixels
+  survive.</em><br>
   <img src="screenshots/example3.png" alt="Example match 3" width="100%"><br>
-  <em>Crops applied in Capture One</em><br>
+  <em>RAW masters (Canon CR2) with the three matching tiers visible in one
+  run — Exact Name, ID Match and Visual Match — including a quarter-turned
+  variant (285.1°).</em><br>
+  <img src="screenshots/example4.png" alt="RAW masters, mixed match tiers" width="100%"><br>
+  <em>Crops applied in Capture One — the same editorial session after
+  Apply; crops and tilts land on every variant.</em><br>
   <img src="screenshots/C1_crops.png" alt="Crops applied in Capture One" width="100%"><br>
 </p>
 
@@ -47,6 +60,10 @@ exact same crop non-destructively.
 3. **Review** — table badges show match type; confidence dot green ≥ 70 %,
    yellow ≥ 40 %, red below. Selecting a row shows the master thumbnail with
    the crop baked in: **green = kept, red = cut away**, next to the reference.
+   The *Format* menu above the table selects or deselects every row of one
+   master extension at a time (TIFF / JPG / DNG …), which matters when the
+   same shot exists in several formats and you only want the crops written
+   onto one of them.
 4. **Dry Run / Apply** — Dry Run simulates everything and exports a CSV
    without touching Capture One. Apply asks confirmation above 25 variants.
 
