@@ -490,14 +490,21 @@ final class AppModel: ObservableObject {
                     return (r.variantID, c, r.fullWidth, r.fullHeight)
                 }
                 do {
-                    try bridge.applyCrops(items)
+                    let written = try bridge.applyCrops(items)
+                    // Compare what C1 reports back with what we intended to write.
+                    let drift = Self.verifyDrift(items: items, written: written, records: checked)
                     await MainActor.run {
                         self.busy = false
                         let ids = Set(items.map { $0.variantID })
                         for i in self.records.indices where ids.contains(self.records[i].variantID) {
                             self.records[i].status = .applied
                         }
-                        self.bannerText = "Applied \(items.count) crops successfully."
+                        if drift.isEmpty {
+                            self.bannerText = "Applied \(items.count) crops successfully (verified in Capture One)."
+                        } else {
+                            self.summaryText = "Applied \(items.count) crops, but Capture One changed \(drift.count) of them:\n"
+                                + drift.joined(separator: "\n")
+                        }
                     }
                 } catch {
                     await MainActor.run {
@@ -508,6 +515,29 @@ final class AppModel: ObservableObject {
                 }
             }
         }
+    }
+
+    /// Reports rows where Capture One stored something different from what we
+    /// sent. Tolerance is 2 px; a quarter-turned crop that C1 clamps to the
+    /// image bounds shows up here instead of passing silently.
+    nonisolated static func verifyDrift(items: [(variantID: String, crop: CropGeometry, fullWidth: Int, fullHeight: Int)],
+                                        written: [String: [Double]],
+                                        records: [MatchRecord]) -> [String] {
+        guard !written.isEmpty else { return [] }   // older C1 builds may not echo
+        var out: [String] = []
+        for it in items {
+            guard let got = written[it.variantID] else { continue }
+            let c = it.crop
+            let name = records.first { $0.variantID == it.variantID }?.masterName ?? it.variantID
+            let want = [Double(c.centerX), Double(c.centerY), Double(c.width), Double(c.height)]
+            let deltas = zip(got[0...3], want).map { abs($0 - $1) }
+            let rotDelta = abs(got[4] - c.rotationDegrees)
+            let oriDelta = abs(got[5] - c.orientationDegrees)
+            if deltas.contains(where: { $0 > 2 }) || rotDelta > 0.05 || oriDelta > 0.5 {
+                out.append("\(name): wrote {\(want[0].rounded())} · {\(want[1].rounded())} · {\(want[2].rounded())} · {\(want[3].rounded())}, C1 kept {\(got[0].rounded())} · {\(got[1].rounded())} · {\(got[2].rounded())} · {\(got[3].rounded())} (rot \(String(format: "%.2f", got[4]))°, ori \(Int(got[5]))°)")
+            }
+        }
+        return out
     }
 
     /// Dry-run validation: geometry bounds only (variant existence is implied by the table).

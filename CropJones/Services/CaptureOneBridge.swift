@@ -102,14 +102,19 @@ final class CaptureOneBridge: @unchecked Sendable {
     }
 
     // MARK: - Batch call 2: apply crops by variant id (skipped entirely in Dry Run)
-    func applyCrops(_ items: [(variantID: String, crop: CropGeometry, fullWidth: Int, fullHeight: Int)]) throws {
+    /// Applies crops and returns per-variant read-back: variantID -> written values.
+    /// The read happens inside the SAME AppleScript run (no extra round trip) so we
+    /// can tell the user when Capture One silently altered a crop — it does clamp
+    /// crops to the IMAGE bounds even though the canvas is tilt-expanded, which is
+    /// exactly how a rotated crop can look right in the preview yet land wrong.
+    func applyCrops(_ items: [(variantID: String, crop: CropGeometry, fullWidth: Int, fullHeight: Int)]) throws -> [String: [Double]] {
         guard captureOneIsRunning else { throw CaptureOneError.notRunning }
         // NOTE: do NOT wrap writes in `try / on error errText number errNum`
         // inside the tell blocks — Capture One's dictionary parsing rejects it
         // with -2741. Bounds safety comes from captureOneCrop clamping and
         // from validate(); a genuine failure aborts the batch with a clear
         // message, which is better than silently half-applying.
-        var body = ""
+        var body = "        set verifyOut to \"\\n\"\n"
         for it in items {
             let c = it.crop
             body += """
@@ -139,14 +144,35 @@ final class CaptureOneBridge: @unchecked Sendable {
             // cropping manually in C1 after rotating. Writing earlier made
             // C1 clamp out-of-bounds values on quarter-turned masters.
             body += "set crop of v to {\(c.centerX), \(c.centerY), \(c.width), \(c.height)}\n            "
+            // Read back what C1 actually kept.
+            body += """
+            set c2 to crop of v
+            set verifyOut to verifyOut & "\(it.variantID)" & sep & ((item 1 of c2) as text) & sep & ((item 2 of c2) as text) & sep & ((item 3 of c2) as text) & sep & ((item 4 of c2) as text) & sep & ((rotation of adj) as text) & sep & ((orientation of adj) as text) & "\n"
+
+            """
         }
         let script = """
         \(tellTarget())
             tell current document
-        \(body)        end tell
+            set sep to "\u{1F}"
+        \(body)        return verifyOut
+        end tell
         end tell
         """
-        try run(source: script)
+        let out = try run(source: script)
+        return Self.parseVerify(out)
+    }
+
+    /// "id\u{1F}cx\u{1F}cy\u{1F}w\u{1F}h\u{1F}rot\u{1F}ori" rows -> dictionary.
+    static func parseVerify(_ text: String) -> [String: [Double]] {
+        var result: [String: [Double]] = [:]
+        for line in text.split(separator: "\n") {
+            let f = line.split(separator: "\u{1F}", omittingEmptySubsequences: false)
+            guard f.count >= 7, let id = String(f[0]) as String?, !id.isEmpty else { continue }
+            let nums = f[1...6].map { Double(String($0).replacingOccurrences(of: ",", with: ".")) ?? 0 }
+            result[id] = nums
+        }
+        return result
     }
 
     // MARK: - Execution + friendly error mapping

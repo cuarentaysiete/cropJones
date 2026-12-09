@@ -409,3 +409,12 @@ xcodebuild -project CropJones.xcodeproj -scheme CropJones \
   * *Format* became **Select by format**: one entry per extension that toggles
     that whole group (checkmark square = all on, dashed = partial, empty = off)
     instead of a Select/Deselect pair for each type.
+  * **Manual crop editor is smooth now.** The master was being drawn at its full
+    decoded size (up to ~2000 px) with high-quality interpolation inside a
+    360 pt box, so every drag frame re-sampled millions of pixels. It is baked
+    down to 2x the box once and the layout is cached, so the green rectangle
+    follows the cursor 1:1.
+  * **Apply now verifies itself.** The same AppleScript run reads each variant's
+    crop back from Capture One and CropJones compares it with what it sent. Any
+    row C1 silently altered (usually a tilted or quarter-turned crop clamped to
+    the image bounds) is listed after applying instead of passing unnoticed.

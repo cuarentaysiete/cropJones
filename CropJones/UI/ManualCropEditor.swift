@@ -16,6 +16,9 @@ struct ManualCropEditor: View {
     @State private var masterImage: NSImage?
     @State private var refImage: NSImage?
     @State private var masterFullSize: CGSize = .zero
+    /// Cached so dragging never recomputes layout maths from scratch.
+    @State private var cachedDisplay: CGSize = CGSize(width: Self.boxW, height: Self.boxH)
+    @State private var cachedScale: CGFloat = 1
     @State private var loading = true
     @State private var errorText: String?
 
@@ -59,20 +62,23 @@ struct ManualCropEditor: View {
 
     // MARK: - Drawing surface
 
-    /// Fit the master into the fixed box, keeping aspect ratio.
-    private var displaySize: CGSize {
-        guard masterFullSize.width > 1, masterFullSize.height > 1 else {
-            return CGSize(width: Self.boxW, height: Self.boxH)
-        }
-        let k = min(Self.boxW / masterFullSize.width, Self.boxH / masterFullSize.height)
-        return CGSize(width: (masterFullSize.width * k).rounded(),
-                      height: (masterFullSize.height * k).rounded())
-    }
+    /// Fit the master into the fixed box, keeping aspect ratio. Recomputed only
+    /// when the picture loads, so a drag cannot re-enter this code.
+    private var displaySize: CGSize { cachedDisplay }
 
     /// master pixels -> view points
-    private var scale: CGFloat {
-        guard masterFullSize.width > 1 else { return 1 }
-        return displaySize.width / masterFullSize.width
+    private var scale: CGFloat { cachedScale }
+
+    private func refreshLayout() {
+        guard masterFullSize.width > 1, masterFullSize.height > 1 else {
+            cachedDisplay = CGSize(width: Self.boxW, height: Self.boxH)
+            cachedScale = 1
+            return
+        }
+        let k = min(Self.boxW / masterFullSize.width, Self.boxH / masterFullSize.height)
+        cachedDisplay = CGSize(width: (masterFullSize.width * k).rounded(),
+                               height: (masterFullSize.height * k).rounded())
+        cachedScale = cachedDisplay.width / masterFullSize.width
     }
 
     private func toView(_ r: CGRect) -> CGRect {
@@ -92,7 +98,7 @@ struct ManualCropEditor: View {
             ZStack(alignment: .topLeading) {
                 Color(nsColor: .black).opacity(0.25)
                 if let img = masterImage {
-                    Image(nsImage: img).resizable().interpolation(.high)
+                    Image(nsImage: img).resizable().interpolation(.medium)
                 }
                 // Cut-away tint OUTSIDE the kept rect: one path with two
                 // subpaths filled with the even-odd rule punches the hole.
@@ -297,6 +303,20 @@ struct ManualCropEditor: View {
 
     // MARK: - Loading / defaults
 
+    /// Cheap integer-factor downscale with a single CGContext draw.
+    static func shrink(_ cg: CGImage, maxSide: CGFloat) -> CGImage {
+        let side = max(1, min(cg.width, cg.height, Int(maxSide)))
+        let k = CGFloat(side) / CGFloat(max(cg.width, cg.height))
+        if k >= 1 { return cg }
+        let w = max(1, Int(CGFloat(cg.width) * k)), h = max(1, Int(CGFloat(cg.height) * k))
+        guard let cs = CGColorSpace(name: CGColorSpace.sRGB),
+              let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0,
+                                  space: cs, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return cg }
+        ctx.interpolationQuality = .high
+        ctx.draw(cg, in: CGRect(x: 0, y: 0, width: w, height: h))
+        return ctx.makeImage() ?? cg
+    }
+
     private func clampRect() {
         guard masterFullSize.width > 1 else { return }
         var r = draft.rect
@@ -316,6 +336,7 @@ struct ManualCropEditor: View {
             return
         }
         masterFullSize = CGSize(width: rec.fullWidth, height: rec.fullHeight)
+        refreshLayout()
 
         // Start from whatever the matcher found (or the whole canvas if nothing).
         if let q = rec.previewQuad, q.count == 8 {
@@ -338,9 +359,14 @@ struct ManualCropEditor: View {
         let m: NSImage? = await Task.detached(priority: .userInteractive) { () -> NSImage? in
             guard let d = try? loader.loadWithSIPSFallback(url: URL(fileURLWithPath: path)),
                   let cg = CropPreviewView.makeCGImage(d) else { return nil }
-            return NSImage(cgImage: cg, size: NSSize(width: cg.width, height: cg.height))
+            // Drawing a 2000 px bitmap with .high interpolation inside a 360 pt
+            // box re-samples ~2.6 M pixels on EVERY drag frame — that is the
+            // choppy cursor. Bake it down to 2x the box once instead.
+            let small = ManualCropEditor.shrink(cg, maxSide: Self.boxH * 2)
+            return NSImage(cgImage: small, size: NSSize(width: small.width / 2, height: small.height / 2))
         }.value
         masterImage = m
+        refreshLayout()
         if m == nil { errorText = "Could not decode \(path as NSString).lastPathComponent for display; you can still type values." }
 
         if let ru = refURL {
@@ -348,7 +374,8 @@ struct ManualCropEditor: View {
             let r: NSImage? = await Task.detached(priority: .userInteractive) { () -> NSImage? in
                 guard let d = try? loader.load(url: URL(fileURLWithPath: rp)),
                       let cg = CropPreviewView.makeCGImage(d) else { return nil }
-                return NSImage(cgImage: cg, size: NSSize(width: cg.width, height: cg.height))
+                let small = ManualCropEditor.shrink(cg, maxSide: 240)
+                return NSImage(cgImage: small, size: NSSize(width: small.width / 2, height: small.height / 2))
             }.value
             refImage = r
         }
