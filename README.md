@@ -13,11 +13,57 @@
 
 # CropJones
 
-Native macOS app (SwiftUI + OpenCV C++) that transfers **crop metadata** from
-downscaled reference JPGs onto the master files (PSD / TIFF / PNG / RAW) of the
-variants currently selected in **Capture One**. Built for retouching studio
-workflows where the retoucher receives cropped JPGs and the master files must carry the
-exact same crop non-destructively.
+**Crop your master files with the crops you already approved on reference
+JPGs — no manual re-cropping, no Photoshop, nothing destroyed.**
+
+*(Scroll down for the technical section; the first part is written for
+photographers, retouchers and illustrators.)*
+
+## What it actually does for you
+
+You get back a folder of small JPGs — from the stylist, the art director, the
+client — already cropped the way the final images should look. Meanwhile the
+masters that live in Capture One (big TIFFs, PSDs, PNGs, RAW) are still
+full-frame. Re-cropping 200 of them by hand is an afternoon of clicking and
+guessing, and it never lands exactly where the reference does.
+
+CropJones reads those reference JPGs, works out **where each crop sits on its
+master**, and writes it into Capture One as crop metadata:
+
+- **Non-destructive.** Nothing is resampled or flattened. Capture One just
+  remembers the rectangle (plus any tilt), so you can still nudge it, change
+  output size, or undo it later.
+- **Exact.** The crop lands on the same pixels you see in the reference — even
+  when the reference is small, quarter-turned, tilted a few degrees, or
+  cropped aggressively.
+- **Fast.** Select the variants in Capture One, point the app at the reference
+  folder, press Match. A whole editorial batch is usually done in seconds.
+- **Safe before committing.** *Dry Run* simulates everything and exports a CSV
+  of exactly what would be written. Nothing touches Capture One until you
+  press Apply.
+
+A portrait crop taken from a landscape scan? A shot tilted 5°? CropJones
+detects it and transfers it. You review the preview — **green = kept,
+red = cut away** — side by side with the reference, then apply.
+
+**Who it's for:** retouchers and studio managers who receive approved crops;
+photographers who frame on laptop JPGs and need the same framing on RAW
+masters; illustrators and designers moving crops between low-res proofs and
+full-res originals.
+
+## How it works, in three sentences
+
+The app compares each reference JPG against its master using **SIFT feature
+matching** (OpenCV), fits the geometry robustly with RANSAC, and converts the
+result into Capture One's own crop coordinates. File names and numeric capture
+tokens pair files instantly when they match; anything ambiguous goes through
+visual matching, which reports a confidence score you can see per row. Because
+the analysis happens on the image content, it keeps working when the reference
+is renamed, downscaled, or cropped to 20% of the frame.
+
+## Technical summary (for developers)
+
+Native macOS app, **SwiftUI + OpenCV C++** through an Objective-C++ wrapper.
 
 - Zero runtime dependencies: no Python, no Homebrew. OpenCV is linked as a
   **static xcframework inside the .app** (19 MB universal binary).
@@ -25,65 +71,53 @@ exact same crop non-destructively.
   **SIFT + BFMatcher + RANSAC**, tuned for soft studio gradients.
 - Exactly **two batch AppleScript calls** to Capture One (fetch selection /
   apply crops) — never one call per variant.
-- Non-destructive: only writes C1 crop rectangle + rotation metadata.
+- Non-destructive: only writes C1 crop rectangle + rotation/orientation.
 - macOS 13+ · AppleScript-tested against Capture One 16.9.
 
-<p align="center">
-  <em>Editorial batch — six scanned TIFF masters paired with their crop
-  references, all at 100% confidence. The preview bakes the projected crop
-  into the master thumbnail: green = kept, red = cut away, plus the
-  reference itself for side-by-side checking.</em><br>
-  <img src="screenshots/example1.jpg" alt="Example match 1" width="100%"><br>
-  <em>A portrait crop transferred onto a landscape scan.</em><br>
-  <img src="screenshots/example2.jpg" alt="Example match 2" width="100%"><br>
-  <em>A tilted reference (−5.1°): the preview draws the projected quad
-  polygon instead of an axis-aligned box, so you see exactly which pixels
-  survive.</em><br>
-  <img src="screenshots/example3.jpg" alt="Example match 3" width="100%"><br>
-  <em>RAW masters (Canon CR2) with the three matching tiers visible in one
-  run — Exact Name, ID Match and Visual Match — including a quarter-turned
-  variant (285.1°).</em><br>
-  <img src="screenshots/example4.jpg" alt="RAW masters, mixed match tiers" width="100%"><br>
-  <em>Crops applied in Capture One — the same editorial session after
-  Apply; crops and tilts land on every variant.</em><br>
-  <img src="screenshots/C1_crops.jpg" alt="Crops applied in Capture One" width="100%"><br>
-</p>
+## Using it — four steps, one window
 
-## Workflow (4 steps, one window)
+1. **Reference folder** — drop the folder of cropped JPGs, or press *Choose*.
+2. **Match** — select the variants you want in Capture One, then press
+   *Match with Capture One Selection*. A progress bar fills as files are
+   analysed; *Cancel* stops at any time.
+3. **Review** — each row shows how the pair was found and a confidence dot
+   (green ≥ 70 %, yellow ≥ 40 %, red below). Click a row to see the master
+   thumbnail with the crop baked in: **green = kept, red = cut away**, next to
+   the reference image. The *Format* menu above the table selects or deselects
+   every row of one file type at once (TIFF / JPG / DNG …) — useful when the
+   same shot exists in several formats and you only want the crop on one.
+4. **Dry Run / Apply** — Dry Run simulates everything and exports a CSV of the
+   crops that would be written, without touching Capture One. Apply writes the
+   real crops (it asks for confirmation above 25 variants).
 
-1. **Reference folder** — drop the folder of cropped JPGs or press *Choose*.
-2. **Match** — select the master variants in Capture One, press
-   *Match with Capture One Selection*. A bounded `TaskGroup` runs the cascade
-   per variant with live progress + Cancel:
-   `exact name → unique capture token (9056_27, IMG_4021, any 4+ digit run) →
-   SIFT visual match`.
-3. **Review** — table badges show match type; confidence dot green ≥ 70 %,
-   yellow ≥ 40 %, red below. Selecting a row shows the master thumbnail with
-   the crop baked in: **green = kept, red = cut away**, next to the reference.
-   The *Format* menu above the table selects or deselects every row of one
-   master extension at a time (TIFF / JPG / DNG …), which matters when the
-   same shot exists in several formats and you only want the crops written
-   onto one of them.
-4. **Dry Run / Apply** — Dry Run simulates everything and exports a CSV
-   without touching Capture One. Apply asks confirmation above 25 variants.
+Under the hood, step 2 runs a cascade per variant: `exact name → unique capture
+token (9056_27, IMG_4021, any 4+ digit run) → SIFT visual match`, on a bounded
+`TaskGroup` sized to your CPU cores.
 
 ## Requirements
 
-- macOS 13+, Xcode 15+ to build.
-- **Prebuilt binary**: [Releases → CropJones-1.0.10.zip](https://github.com/cuarentaysiete/cropJones/releases/tag/v1.0.10)
-  (universal Release build; unzip, move to `/Applications`, allow the one-time
-  Automation prompt).
-- `Vendor/opencv2.xcframework` — **not committed** (155 MB). Fetch it:
+**To use it:** macOS 13 or later, Capture One 16.9 (tested) and the prebuilt
+app — no terminal, no Python, no install helper:
 
-  ```bash
-  mkdir -p Vendor && cd Vendor
-  # OpenCV 5.0.0, macos-arm64_x86_64 slice (static lib, includes SIFT/RANSAC)
-  curl -L -o aruco.zip "https://github.com/pomidorus/aruco-master-opencv/releases/download/5.0.0-3/opencv-xcframework.zip"
-  unzip aruco.zip && rm aruco.zip   # yields opencv2.xcframework
-  ```
+- [Releases → CropJones-1.0.10.zip](https://github.com/cuarentaysiete/cropJones/releases/tag/v1.0.10)
+  (universal Release build, Apple silicon + Intel). Unzip, drag to
+  `/Applications`, open it. The first time you press Apply, macOS asks for
+  permission to control Capture One — allow it once.
+- The app is **ad-hoc signed** (no developer identity), so Gatekeeper may say
+  it came from an unidentified developer. Right-click → *Open* the first time.
 
-  If that asset moved, any macOS xcframework build of OpenCV ≥ 4.9 with SIFT
-  works; the wrapper uses v5 module names (`features`, `calib`, `geometry`).
+**To build from source:** Xcode 15+, plus OpenCV as an xcframework. It is
+**not committed** (155 MB) — fetch it into `Vendor/`:
+
+```bash
+mkdir -p Vendor && cd Vendor
+# OpenCV 5.0.0, macos-arm64_x86_64 slice (static lib, includes SIFT/RANSAC)
+curl -L -o aruco.zip "https://github.com/pomidorus/aruco-master-opencv/releases/download/5.0.0-3/opencv-xcframework.zip"
+unzip aruco.zip && rm aruco.zip   # yields opencv2.xcframework
+```
+
+If that asset moved, any macOS xcframework build of OpenCV ≥ 4.9 with SIFT
+works; the wrapper uses v5 module names (`features`, `calib`, `geometry`).
 
 ## Project structure
 
