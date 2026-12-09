@@ -391,3 +391,21 @@ xcodebuild -project CropJones.xcodeproj -scheme CropJones \
   Hand-decided rows get an orange *Hand-paired* / *Manual crop* badge, are
   auto-selected for Apply, and the Dry Run CSV gained a `source` column so you
   can tell machine matches from human ones after the fact.
+
+  Also in this build:
+  * **Apply resets before writing.** Each variant now gets `rotation = 0`,
+    `orientation = 0`, `crop aspect ratio = "Unconstrained"`,
+    `crop outside image = false` and a whole-canvas crop before our values are
+    written, so a pre-existing tilt or a locked crop shape can never distort the
+    result. Verified live on C1 16.9: `""` and `missing value` are rejected
+    (-50 / -1700); `"Unconstrained"` is the built-in free-ratio name.
+  * Step headings are larger (20 pt semibold) and the preview caption is now
+    18 pt semibold and centred instead of a small grey line.
+  * The reference badge reads **"Crop reference"**.
+  * The match badge keeps its original coloured capsule (green Exact Name,
+    blue ID Match, purple Visual Match, orange hand-decided); the override
+    actions moved to its right-click context menu, so clicking a row simply
+    selects it again.
+  * *Format* became **Select by format**: one entry per extension that toggles
+    that whole group (checkmark square = all on, dashed = partial, empty = off)
+    instead of a Select/Deselect pair for each type.

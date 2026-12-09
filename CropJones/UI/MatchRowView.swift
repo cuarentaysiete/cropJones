@@ -30,35 +30,38 @@ struct MatchRowView: View {
     /// The badge doubles as the entry point for hand overrides: clicking it
     /// opens pairing / manual-crop actions for this single row. A plain Text
     /// would be a dead target, so the capsule is wrapped in a menu button.
-    private var badge: some View {
-        Menu {
-            Button("Set crop manually…") { model.editingVariantID = record.variantID }
-                .disabled(record.fullWidth < 1)
-            Divider()
-            Section("Assign reference") {
-                ForEach(model.referenceFiles) { ref in
-                    Button(ref.name) {
-                        model.assignReference(variantID: record.variantID, to: ref.url)
-                    }
+    /// The badge keeps its original capsule look; the hand-override actions are
+    /// reachable through a context menu (right-click / long press) so clicking
+    /// the row still just selects it for the preview.
+    @ViewBuilder
+    private var badgeActions: some View {
+        Button("Set crop manually…") { model.editingVariantID = record.variantID }
+            .disabled(record.fullWidth < 1)
+        Divider()
+        Section("Assign reference") {
+            ForEach(model.referenceFiles) { ref in
+                Button(ref.name) {
+                    model.assignReference(variantID: record.variantID, to: ref.url)
                 }
-                if !model.referenceFiles.isEmpty { Divider() }
-                Button("Choose file from disk…") { pickReference() }
             }
-            Button("Retry visual match") { model.retryVisualMatch(variantID: record.variantID) }
-            Divider()
-            Button("Clear pairing", role: .destructive) { model.clearPairing(variantID: record.variantID) }
-                .disabled(record.referenceName == nil && record.crop == nil)
-        } label: {
-            Text(record.matchType.rawValue)
-                .font(.caption2.bold())
-                .padding(.horizontal, 6).padding(.vertical, 3)
-                .background(Capsule().fill(badgeColor.opacity(0.2)))
-                .foregroundStyle(badgeColor)
-                .frame(width: 96)
+            if !model.referenceFiles.isEmpty { Divider() }
+            Button("Choose file from disk…") { pickReference() }
         }
-        .menuStyle(.borderlessButton)
-        .menuIndicator(.hidden)
-        .fixedSize()
+        Button("Retry visual match") { model.retryVisualMatch(variantID: record.variantID) }
+        Divider()
+        Button("Clear pairing", role: .destructive) { model.clearPairing(variantID: record.variantID) }
+            .disabled(record.referenceName == nil && record.crop == nil)
+    }
+
+    private var badge: some View {
+        Text(record.matchType.rawValue)
+            .font(.caption2.bold())
+            .padding(.horizontal, 6).padding(.vertical, 3)
+            .background(Capsule().fill(badgeColor.opacity(0.2)))
+            .foregroundStyle(badgeColor)
+            .frame(width: 96)
+            .contextMenu { badgeActions }
+            .help("Right-click for hand overrides: assign a reference or set the crop by hand.")
     }
 
     private func pickReference() {

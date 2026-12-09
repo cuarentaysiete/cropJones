@@ -22,7 +22,9 @@ struct CropPreviewView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 Text("\(rec.masterName)  ←  \(rec.referenceName ?? "no match")   " +
                      "\(Int(rec.confidence * 100))%  |  rotation \(String(format: "%.1f°", rec.rotation))")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.system(size: 18, weight: .semibold))
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity, alignment: .center)
             } else {
                 Spacer()
                 Text("Select a row in the table to preview its crop.")
@@ -169,10 +171,10 @@ struct CropPreviewView: View {
                                   bytesPerRow: 0, space: cs,
                                   bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
         ctx.draw(cg, in: CGRect(x: 0, y: 0, width: w, height: h))
-        let fs = CGFloat(max(10, min(28, w / 22)))
+        let fs = CGFloat(max(12, min(30, w / 18)))
         let font = NSFont.systemFont(ofSize: fs, weight: .bold)
         let line = CTLineCreateWithAttributedString(NSAttributedString(
-            string: "REFERENCE",
+            string: "Crop reference",
             attributes: [.font: font, .foregroundColor: NSColor.white]))
         var ascent: CGFloat = 0, descent: CGFloat = 0, leading: CGFloat = 0
         let tw = CTLineGetTypographicBounds(line, &ascent, &descent, &leading)

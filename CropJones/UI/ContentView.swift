@@ -37,7 +37,7 @@ struct ContentView: View {
     // MARK: Step 1
     private var step1ReferenceFolder: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("Step 1 — Reference folder").font(.headline)
+            Text("Step 1 — Reference folder").font(.system(size: 20, weight: .semibold))
             HStack { Spacer()
                 Button("Choose Reference JPG Folder...") { chooseFolder() }
                     .buttonStyle(.borderedProminent).tint(.accentColor)
@@ -78,7 +78,7 @@ struct ContentView: View {
     private var step2FetchAnalyze: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 6) {
-                Text("Step 2 — Match with Capture One").font(.headline)
+                Text("Step 2 — Match with Capture One").font(.system(size: 20, weight: .semibold))
                 Image(systemName: "info.circle.fill").foregroundStyle(.secondary)
                 Text("Capture One must be open with the session loaded")
                     .font(.caption).foregroundStyle(.secondary)
@@ -111,19 +111,24 @@ struct ContentView: View {
     private var step3ResultsTable: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Text("Step 3 — Review matches").font(.headline)
+                Text("Step 3 — Review matches").font(.system(size: 20, weight: .semibold))
                 Spacer()
                 if !model.records.isEmpty {
-                    Menu("Format") {
+                    Menu("Select by format") {
                         Button("Select all") { model.setSelectionAll(selected: true) }
                         Button("Deselect all") { model.setSelectionAll(selected: false) }
                         Divider()
                         ForEach(model.availableFormats, id: \.ext) { fmt in
-                            Button("Select all \(fmt.ext.uppercased()) (\(fmt.count))") {
-                                model.setSelection(format: fmt.ext, selected: true)
-                            }
-                            Button("Deselect all \(fmt.ext.uppercased()) (\(fmt.count))") {
-                                model.setSelection(format: fmt.ext, selected: false)
+                            // One entry per extension that flips its own state:
+                            // rows of that format are on -> turn them off, and
+                            // the other way round. No duplicated pairs.
+                            Button {
+                                model.toggleFormat(fmt.ext)
+                            } label: {
+                                let on = model.formatSelectionState(fmt.ext)
+                                Label(fmt.ext.uppercased() + " (" + String(fmt.count) + ")",
+                                      systemImage: on == .all ? "checkmark.square.fill"
+                                          : (on == .some ? "square.dashed" : "square") as String)
                             }
                         }
                     }
@@ -147,7 +152,7 @@ struct ContentView: View {
     // MARK: Step 4
     private var step4Action: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Step 4 — Apply").font(.headline)
+            Text("Step 4 — Apply").font(.system(size: 20, weight: .semibold))
             HStack(spacing: 12) {
                 Toggle(isOn: $model.dryRun) { Text("Dry Run (No Changes to Capture One)").bold() }
                     .toggleStyle(.switch)

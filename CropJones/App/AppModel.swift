@@ -64,6 +64,24 @@ final class AppModel: ObservableObject {
         }
     }
 
+    /// Whether every / some / none of the rows with this extension are checked.
+    enum SelectionState { case none, some, all }
+
+    func formatSelectionState(_ ext: String) -> SelectionState {
+        let rows = records.filter { ($0.masterPath as NSString).pathExtension.lowercased() == ext }
+        if rows.isEmpty { return .none }
+        if rows.allSatisfy({ $0.isSelected }) { return .all }
+        return rows.contains(where: { $0.isSelected }) ? .some : .none
+    }
+
+    /// Toggle a whole format in one click: on -> off, off (or partial) -> on.
+    func toggleFormat(_ ext: String) {
+        let turnOn = formatSelectionState(ext) != .all
+        for i in records.indices where (records[i].masterPath as NSString).pathExtension.lowercased() == ext {
+            records[i].isSelected = turnOn
+        }
+    }
+
     func setSelectionAll(selected: Bool) {
         for i in records.indices { records[i].isSelected = selected }
     }

@@ -114,10 +114,15 @@ final class CaptureOneBridge: @unchecked Sendable {
             let c = it.crop
             body += """
             set v to first variant whose id is "\(it.variantID)"
-            -- wipe pre-existing rotation/orientation FIRST, then full-image crop
+            -- RESET first: clear any pre-existing tilt, quarter turn, locked
+            -- crop shape and out-of-image crop, then select the whole canvas.
+            -- Verified live on C1 16.9: "Unconstrained" is the built-in free
+            -- ratio name; "" and `missing value` are both rejected (-50/-1700).
             set adj to adjustments of v
             set rotation of adj to 0
             set orientation of adj to 0
+            set crop aspect ratio of v to "Unconstrained"
+            set crop outside image of v to false
             set crop of v to {\(it.fullWidth / 2), \(it.fullHeight / 2), \(it.fullWidth), \(it.fullHeight)}
 
             """
