@@ -35,11 +35,6 @@ final class AppModel: ObservableObject {
     @Published var statusText = ""
     @Published var dryRun = true
     @Published var includeAllVariants = false
-    /// When several variants of the same shot exist (JPEG proxy + TIFF/RAW
-    /// master), every format now pairs with its reference independently.
-    /// Turn this on to additionally drop the low-quality JPEG records so the
-    /// crop is only written onto the RAW/TIFF/PSD master.
-    @Published var preferHighQualityMaster = false
     @Published var bannerText: String?
     @Published var errorMessage: String?
     @Published var errorNeedsAutomationPane = false
@@ -51,6 +46,27 @@ final class AppModel: ObservableObject {
     let bridge = CaptureOneBridge()
 
     var checkedCount: Int { records.filter { $0.isSelected && $0.crop != nil }.count }
+
+    /// Master file extensions present in the results, with row counts, so the
+    /// UI can offer "select / deselect every TIFF (or JPG, or DNG…)" in one go.
+    var availableFormats: [(ext: String, count: Int)] {
+        var counts: [String: Int] = [:]
+        for r in records {
+            let e = (r.masterPath as NSString).pathExtension.lowercased()
+            counts[e, default: 0] += 1
+        }
+        return counts.map { ($0.key, $0.value) }.sorted { $0.count > $1.count }
+    }
+
+    func setSelection(format ext: String, selected: Bool) {
+        for i in records.indices where (records[i].masterPath as NSString).pathExtension.lowercased() == ext {
+            records[i].isSelected = selected
+        }
+    }
+
+    func setSelectionAll(selected: Bool) {
+        for i in records.indices { records[i].isSelected = selected }
+    }
 
     func cancel() { ctx?.cancel() }
 
@@ -81,7 +97,6 @@ final class AppModel: ObservableObject {
         bannerText = nil
         summaryText = nil
         let includeAll = includeAllVariants
-        let preferHQ = preferHighQualityMaster
         let newCtx = RunContext(total: 0)
         ctx = newCtx
 
@@ -112,19 +127,6 @@ final class AppModel: ObservableObject {
                                 fullWidth: d.w, fullHeight: d.h)
                 }
                 recs = FileMatcher.applyNameAndTokenCascade(records: recs, references: refsSnapshot)
-                if preferHQ {
-                    // Group by base name; if any sibling is RAW/TIFF/PSD, mark
-                    // the plain JPEG/PNG ones as skipped instead of matching them.
-                    var bestQuality: [String: Int] = [:]
-                    for r in recs {
-                        let k = FileMatcher.baseName(r.masterName)
-                        bestQuality[k] = max(bestQuality[k] ?? 0, FileMatcher.masterQuality(r.masterName))
-                    }
-                    for i in recs.indices where FileMatcher.masterQuality(recs[i].masterName) < (bestQuality[FileMatcher.baseName(recs[i].masterName)] ?? 1) {
-                        recs[i].status = .failed
-                        recs[i].note = "Skipped: a higher-quality version of this image is in the selection."
-                    }
-                }
 
                 // Geometry is needed for EVERY pair: name/token only decides
                 // WHICH reference to analyze against. Records with nothing to
@@ -140,7 +142,6 @@ final class AppModel: ObservableObject {
                 var needGeometry: [Int] = []
                 var skipped = 0
                 for i in recs.indices {
-                    if recs[i].status == .failed { newCtx.bump(); continue }   // already skipped by HQ filter
                     if recs[i].referenceURL != nil || hasUnclaimedRefs { needGeometry.append(i) }
                     else {
                         recs[i].status = .failed

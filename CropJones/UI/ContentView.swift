@@ -99,16 +99,34 @@ struct ContentView: View {
             Toggle(isOn: $model.includeAllVariants) {
                 Text("Use all variants in the document (instead of my selection)").font(.caption)
             }.toggleStyle(.checkbox)
-            Toggle(isOn: $model.preferHighQualityMaster) {
-                Text("Only match the highest-quality version when an image exists in several formats (skip JPEG/PNG siblings)").font(.caption)
-            }.toggleStyle(.checkbox)
         }
     }
 
     // MARK: Step 3
     private var step3ResultsTable: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("Step 3 — Review matches").font(.headline)
+            HStack {
+                Text("Step 3 — Review matches").font(.headline)
+                Spacer()
+                if !model.records.isEmpty {
+                    Menu("Format") {
+                        Button("Select all") { model.setSelectionAll(selected: true) }
+                        Button("Deselect all") { model.setSelectionAll(selected: false) }
+                        Divider()
+                        ForEach(model.availableFormats, id: \.ext) { fmt in
+                            Button("Select all \(fmt.ext.uppercased()) (\(fmt.count))") {
+                                model.setSelection(format: fmt.ext, selected: true)
+                            }
+                            Button("Deselect all \(fmt.ext.uppercased()) (\(fmt.count))") {
+                                model.setSelection(format: fmt.ext, selected: false)
+                            }
+                        }
+                    }
+                    .menuStyle(.borderlessButton)
+                    .fixedSize()
+                    Text("\(model.checkedCount) selected").font(.caption).foregroundStyle(.secondary)
+                }
+            }
             Table($model.records, selection: $model.selectedRecordID) {
                 TableColumn("Matches") { $record in
                     MatchRowView(record: $record,
