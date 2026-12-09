@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/cuarentaysiete/cropJones/releases/tag/v1.0.11"><img src="https://img.shields.io/badge/release-v1.0.11-blue?logo=github" alt="release"></a>
+  <a href="https://github.com/cuarentaysiete/cropJones/releases/tag/v1.0.12"><img src="https://img.shields.io/badge/release-v1.0.12-blue?logo=github" alt="release"></a>
   <img src="https://img.shields.io/badge/platform-macOS%2013%2B%20(universal%20arm64%20%2BX86_64)-lightgrey?logo=apple" alt="platform">
   <img src="https://img.shields.io/badge/Swift-5-orange?logo=swift" alt="swift">
   <img src="https://img.shields.io/badge/C%2B%2B%20/%20OpenCV-5.0-blueviolet?logo=cplusplus" alt="opencv">
@@ -61,6 +61,37 @@ visual matching, which reports a confidence score you can see per row. Because
 the analysis happens on the image content, it keeps working when the reference
 is renamed, downscaled, or cropped to 20% of the frame.
 
+## Gallery — what you actually see
+
+<table>
+<tr>
+<td width="50%">
+<img src="screenshots/example1.jpg" alt="Results table for an editorial batch">
+<em>Six TIFF masters matched at 100% confidence in seconds; every row shows how it was paired (Exact Name / ID Match / Visual Match) and the projected crop.</em>
+</td>
+<td width="50%">
+<img src="screenshots/example2.jpg" alt="Portrait crop on a landscape master">
+<em>A portrait reference on a landscape master: the green zone is what stays, the red zone is what Capture One will cut away.</em>
+</td>
+</tr>
+<tr>
+<td width="50%">
+<img src="screenshots/example3.jpg" alt="Tilted crop quad projected onto the master">
+<em>A few degrees of tilt are preserved — the preview draws the real projected quad, not a guessed bounding box.</em>
+</td>
+<td width="50%">
+<img src="screenshots/example4.jpg" alt="RAW masters with mixed match tiers">
+<em>Canon CR2 masters with all three pairing tiers visible at once, including a quarter-turned variant (285.1°).</em>
+</td>
+</tr>
+<tr>
+<td colspan="2">
+<img src="screenshots/C1_crops.jpg" alt="Capture One after Apply">
+<em>Capture One right after Apply: the crops landed on the masters, non-destructively, next to the references they came from.</em>
+</td>
+</tr>
+</table>
+
 ## Technical summary (for developers)
 
 Native macOS app, **SwiftUI + OpenCV C++** through an Objective-C++ wrapper.
@@ -101,7 +132,7 @@ token (9056_27, IMG_4021, any 4+ digit run) → SIFT visual match`, on a bounded
 **To use it:** macOS 13 or later, Capture One 16.9 (tested) and the prebuilt
 app — no terminal, no Python, no install helper:
 
-- [Releases → CropJones-1.0.11.zip](https://github.com/cuarentaysiete/cropJones/releases/tag/v1.0.11)
+- [Releases → CropJones-1.0.12.zip](https://github.com/cuarentaysiete/cropJones/releases/tag/v1.0.12)
   (universal Release build, Apple silicon + Intel). Unzip, drag to
   `/Applications`, open it. The first time you press Apply, macOS asks for
   permission to control Capture One — allow it once.
@@ -392,7 +423,7 @@ xcodebuild -project CropJones.xcodeproj -scheme CropJones \
   auto-selected for Apply, and the Dry Run CSV gained a `source` column so you
   can tell machine matches from human ones after the fact.
 
-  Also in this build:
+- v1.0.12: **precision and feel fixes on top of the hand overrides.**
   * **Apply resets before writing.** Each variant now gets `rotation = 0`,
     `orientation = 0`, `crop aspect ratio = "Unconstrained"`,
     `crop outside image = false` and a whole-canvas crop before our values are
