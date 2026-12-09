@@ -89,9 +89,19 @@ struct CropGeometry {
     var rotationDegrees: Double     // fine tilt written to adjustments.rotation
     var orientationDegrees: Double  // quarter turn written to adjustments.orientation
 
-    /// Map the native-space crop quad through C1's transform chain
-    /// (orientation CW q*90 -> fine tilt CW f) and take the axis-aligned
-    /// bounding box in the FINAL canvas, then convert to bottom-left coords.
+    /// Map the native-space crop quad into Capture One's `crop` property.
+    ///
+    /// CRITICAL (v1.0.6): C1 interprets `crop` in the CURRENT (post-rotation)
+    /// canvas frame — the user's manual portrait crop (h=4497 > unrotated
+    /// height 4067) proves it. Apply therefore sets orientation/rotation
+    /// FIRST and writes the crop LAST, in final-canvas coordinates. The
+    /// final canvas is the bbox of the unrotated canvas rotated by the full
+    /// angle: quarter turn swaps axes, fine tilt f expands to
+    /// W_F = uW·|cos f| + uH·|sin f| (verified: 6101×4067 with q270+f15.125
+    /// -> 5518×6951, exactly what C1 reports). The transform of a point is
+    /// quarter-turn, then CW rotation about the intermediate center, then
+    /// + half-expansion margins — identical to C1's own crop relocation
+    /// measured live on img_8946 ({2073,2620} -> {2366,3075}).
     static func captureOneCrop(from v: VisualMatchResult, fullW: Int, fullH: Int) -> CropGeometry {
         let q = Int((v.orientationDegrees / 90.0).rounded()) % 4   // CW quarter turns
         let f = v.rotationDegrees * .pi / 180.0
@@ -99,7 +109,11 @@ struct CropGeometry {
         var pts = stride(from: 0, to: min(v.quadXY.count, 8), by: 2).map { i in
             CGPoint(x: v.quadXY[i], y: v.quadXY[i + 1])
         }
-        // Apply quarter turns (top-left coords, y-down). CW90: (x,y)->(H-y, x).
+        guard !pts.isEmpty else {
+            return CropGeometry(centerX: fullW / 2, centerY: fullH / 2, width: fullW, height: fullH,
+                                rotationDegrees: v.rotationDegrees, orientationDegrees: v.orientationDegrees)
+        }
+        // Quarter turns (top-left coords, y-down). CW90: (x,y)->(H-y, x).
         for _ in 0..<abs(q) {
             if q > 0 {
                 pts = pts.map { CGPoint(x: oH - $0.y, y: $0.x) }
@@ -108,19 +122,24 @@ struct CropGeometry {
             }
             swap(&oW, &oH)
         }
-        // Fine tilt CW about canvas center (y-down => standard CCW matrix flips sign).
-        let cx0 = oW / 2, cy0 = oH / 2
+        // Fine tilt: expand to final canvas, rotate CW about intermediate
+        // center, then shift by half the expansion margins (C1's own rule).
         let cf = cos(f), sf = sin(f)
+        let acf = abs(cf), asf = abs(sf)
+        let wF = oW * acf + oH * asf, hF = oW * asf + oH * acf
+        let mx = (wF - oW) / 2, my = (hF - oH) / 2
+        let cx0 = oW / 2, cy0 = oH / 2
         pts = pts.map { p in
             let dx = p.x - cx0, dy = p.y - cy0
-            return CGPoint(x: cx0 + cf * dx - sf * dy, y: cy0 + sf * dx + cf * dy)  // CW in y-down
+            return CGPoint(x: cx0 + cf * dx - sf * dy + mx,
+                           y: cy0 + sf * dx + cf * dy + my)   // CW in y-down
         }
         let xs = pts.map { $0.x }, ys = pts.map { $0.y }
-        let xMin = max(xs.min() ?? 0, 0), xMax = min(xs.max() ?? oW, oW)
-        let yMin = max(ys.min() ?? 0, 0), yMax = min(ys.max() ?? oH, oH)
+        let xMin = max(xs.min() ?? 0, 0), xMax = min(xs.max() ?? wF, wF)
+        let yMin = max(ys.min() ?? 0, 0), yMax = min(ys.max() ?? hF, hF)
         let cx = (xMin + xMax) / 2, cyTop = (yMin + yMax) / 2
         return CropGeometry(centerX: Int(cx.rounded()),
-                            centerY: Int((oH - cyTop).rounded()),   // bottom-left origin
+                            centerY: Int((hF - cyTop).rounded()),   // bottom-left origin in FINAL canvas
                             width: max(Int((xMax - xMin).rounded()), 1),
                             height: max(Int((yMax - yMin).rounded()), 1),
                             rotationDegrees: f == 0 ? 0 : v.rotationDegrees,

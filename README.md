@@ -53,7 +53,7 @@ exact same crop non-destructively.
 ## Requirements
 
 - macOS 13+, Xcode 15+ to build.
-- **Prebuilt binary**: [Releases → CropJones-1.0.5.zip](https://github.com/cuarentaysiete/cropJones/releases/tag/v1.0.5)
+- **Prebuilt binary**: [Releases → CropJones-1.0.6.zip](https://github.com/cuarentaysiete/cropJones/releases/tag/v1.0.6)
   (universal Release build; unzip, move to `/Applications`, allow the one-time
   Automation prompt).
 - `Vendor/opencv2.xcframework` — **not committed** (155 MB). Fetch it:
@@ -254,3 +254,19 @@ xcodebuild -project CropJones.xcodeproj -scheme CropJones \
   ±90) to recover the true canvas — e.g. img_8946's tilted 6536×4756 maps
   back to exactly 6101×4068, and the predicted crop (cx 2073, w 3264,
   h 2176) matches the hand-made Capture One values within 1 px.
+- v1.0.6: **rotated-crop transfer fixed — write the crop LAST, in the final
+  canvas frame**. Pixel-comparing fresh exports against the hand-cropped
+  refs showed two bugs: (a) on quarter-turned masters (img_8945, orientation
+  270) CropJones computed crop coordinates for the rotated display canvas but
+  wrote them while the canvas was still unrotated — C1 silently clamped the
+  out-of-bounds center and the variant kept its old crop; (b) on tilted
+  masters (img_8946) relying on C1 to relocate a pre-written crop left a
+  ~2–3 % center drift. C1 actually interprets `crop` in the CURRENT
+  post-rotation canvas (the manual portrait crop h=4497 > unrotated 4067
+  proves it). Apply now resets rotation/orientation → full-image crop →
+  sets orientation + fine tilt → writes the crop last, with coordinates in
+  the tilt-expanded final canvas W_F = uW·|cos f| + uH·|sin f| (verified:
+  6101×4067 @ q270+f15.125 → 5518×6951, exactly what C1 reports). Live
+  AppleScript round-trip on img_8945 stores {2147,4953,1809,1206} with no
+  error; the new img_8946 prediction lands on the ideal center derived from
+  export pixel-offsets.

@@ -109,12 +109,11 @@ final class CaptureOneBridge: @unchecked Sendable {
             let c = it.crop
             body += """
             set v to first variant whose id is "\(it.variantID)"
-            -- wipe pre-existing rotation/orientation FIRST, then crop, then write ours
+            -- wipe pre-existing rotation/orientation FIRST, then full-image crop
             set adj to adjustments of v
             set rotation of adj to 0
             set orientation of adj to 0
             set crop of v to {\(it.fullWidth / 2), \(it.fullHeight / 2), \(it.fullWidth), \(it.fullHeight)}
-            set crop of v to {\(c.centerX), \(c.centerY), \(c.width), \(c.height)}
 
             """
             let ori = Int(c.orientationDegrees.rounded()) % 360
@@ -125,6 +124,11 @@ final class CaptureOneBridge: @unchecked Sendable {
             if abs(deg) >= 0.15 {
                 body += "set rotation of adj to \(String(format: "%.3f", deg))\n            "
             }
+            // Write the crop LAST: our coordinates live in the FINAL
+            // (post-rotation, tilt-expanded) canvas frame — exactly like
+            // cropping manually in C1 after rotating. Writing earlier made
+            // C1 clamp out-of-bounds values on quarter-turned masters.
+            body += "set crop of v to {\(c.centerX), \(c.centerY), \(c.width), \(c.height)}\n            "
         }
         let script = """
         \(tellTarget())
