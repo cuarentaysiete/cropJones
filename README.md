@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/cuarentaysiete/cropJones/releases/tag/v1.0.9"><img src="https://img.shields.io/badge/release-v1.0.9-blue?logo=github" alt="release"></a>
+  <a href="https://github.com/cuarentaysiete/cropJones/releases/tag/v1.0.10"><img src="https://img.shields.io/badge/release-v1.0.10-blue?logo=github" alt="release"></a>
   <img src="https://img.shields.io/badge/platform-macOS%2013%2B%20(universal%20arm64%20%2BX86_64)-lightgrey?logo=apple" alt="platform">
   <img src="https://img.shields.io/badge/Swift-5-orange?logo=swift" alt="swift">
   <img src="https://img.shields.io/badge/C%2B%2B%20/%20OpenCV-5.0-blueviolet?logo=cplusplus" alt="opencv">
@@ -53,7 +53,7 @@ exact same crop non-destructively.
 ## Requirements
 
 - macOS 13+, Xcode 15+ to build.
-- **Prebuilt binary**: [Releases → CropJones-1.0.9.zip](https://github.com/cuarentaysiete/cropJones/releases/tag/v1.0.9)
+- **Prebuilt binary**: [Releases → CropJones-1.0.10.zip](https://github.com/cuarentaysiete/cropJones/releases/tag/v1.0.10)
   (universal Release build; unzip, move to `/Applications`, allow the one-time
   Automation prompt).
 - `Vendor/opencv2.xcframework` — **not committed** (155 MB). Fetch it:
@@ -312,3 +312,9 @@ xcodebuild -project CropJones.xcodeproj -scheme CropJones \
   crop. A new optional checkbox, "Only match the highest-quality version",
   additionally skips plain JPEG/PNG records when a RAW/TIFF/PSD sibling of the
   same shot is present.
+
+- v1.0.10: **bulk selection by file format**. The "highest-quality only" toggle
+  is gone; Step 3 now has a *Format* menu listing every master extension found
+  in the results with its row count — "Select all TIFF (12)", "Deselect all
+  JPG (4)", plus Select/Deselect all. Lets you apply crops to one format at a
+  time when the same shots exist as JPEG, TIFF and RAW variants.
