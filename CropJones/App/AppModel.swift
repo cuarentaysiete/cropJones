@@ -312,10 +312,16 @@ final class AppModel: ObservableObject {
         for r in checked {
             guard let c = r.crop else { continue }
             if c.width < 1 || c.height < 1 { problems.append("\(r.masterName): crop too small") }
-            let halfW = Double(max(c.centerX, r.fullWidth - c.centerX))
-            let halfH = Double(max(c.centerY, r.fullHeight - c.centerY))
-            if Double(c.width) / 2 + halfW > Double(r.fullWidth) ||
-               Double(c.height) / 2 + halfH > Double(r.fullHeight) {
+            // Crop lives in the FINAL (post-rotation) canvas; validate there.
+            let q = Int((c.orientationDegrees / 90.0).rounded()) % 4
+            var uW = Double(r.fullWidth), uH = Double(r.fullHeight)
+            if q == 1 || q == 3 || q == -1 || q == -3 { swap(&uW, &uH) }
+            let f = abs(c.rotationDegrees) * .pi / 180.0
+            let wF = uW * cos(f) + uH * sin(f)
+            let hF = uW * sin(f) + uH * cos(f)
+            let halfW = Double(max(c.centerX, Int(wF) - c.centerX))
+            let halfH = Double(max(c.centerY, Int(hF) - c.centerY))
+            if Double(c.width) / 2 + halfW > wF || Double(c.height) / 2 + halfH > hF {
                 problems.append("\(r.masterName): crop exceeds image bounds")
             }
         }
