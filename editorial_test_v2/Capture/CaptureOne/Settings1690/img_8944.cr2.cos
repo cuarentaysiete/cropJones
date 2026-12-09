@@ -1,0 +1,202 @@
+<?xml version="1.0"?>
+<IMG>
+	<E K="Author" V="16.9.2.24 Pro Mac" />
+	<E K="Camera_Firmware" V="Firmware Version 1.0.3" />
+	<E K="Camera_Lens" V="Canon EF 24-70mm f/2.8L II USM" />
+	<E K="Camera_Make" V="Canon" />
+	<E K="Camera_Model" V="Canon EOS 6D Mark II" />
+	<E K="Camera_Owner" V="pass712" />
+	<E K="CameraDisplayName" V="Canon EOS-6D Mk II" />
+	<E K="Exp_Aperture" V="11" />
+	<E K="Exp_ColorSpace" V="--" />
+	<E K="Exp_Date" V="1620471019.820000" />
+	<E K="Exp_DriveMode" V="5" />
+	<E K="Exp_ExposureCompensation" V="0/1" />
+	<E K="Exp_ExposureMode" V="0" />
+	<E K="Exp_ExposureProg" V="3" />
+	<E K="Exp_FlashCompensation" V="0/1" />
+	<E K="Exp_FlashMode" V="16" />
+	<E K="Exp_FocalLength" V="70" />
+	<E K="Exp_Format" V="RAW" />
+	<E K="Exp_MeteringMode" V="5" />
+	<E K="Exp_ShutterSpeed" V="0.800000011920929" />
+	<E K="Exp_WhiteBalance" V="0" />
+	<E K="File_Size" V="34050056" />
+	<E K="Height" V="4160" />
+	<E K="ImageClassification" V="17" />
+	<E K="ISO" V="100" />
+	<E K="MultiShotCount" V="0" />
+	<E K="MultiShotSequenceID" V="--" />
+	<E K="MultiShotTotal" V="0" />
+	<E K="MultiShotType" V="4294967295" />
+	<E K="PixelHeight" V="5.76000022888184" />
+	<E K="PixelWidth" V="5.76000022888184" />
+	<E K="UUID" V="BD561CA8-4239-4898-9A4F-8CEE4AE7991C" />
+	<E K="Version" V="1530" />
+	<E K="Width" V="6240" />
+	<VAR Engine="1300">
+		<E K="HighResProcessCounter" V="6" />
+		<E K="LowResProcessCounter" V="2" />
+		<E K="ProductID" V="CanonEOS6DMk2" />
+		<E K="SyncProcessCounter" V="41" />
+		<E K="UUID" V="B6326371-80E8-49F6-BAA4-305704ECFDF1" />
+		<DL>
+			<E K="AIDenoiseAmount" V="50" />
+			<E K="Basic_Rating" V="0" />
+			<E K="BlackRecovery" V="0" />
+			<E K="Brightness" V="0" />
+			<E K="BwBlue" V="0" />
+			<E K="BwCyan" V="0" />
+			<E K="BwDarkHue" V="0" />
+			<E K="BwDarkSaturation" V="0" />
+			<E K="BwEnabled" V="0" />
+			<E K="BwGreen" V="0" />
+			<E K="BwLightHue" V="0" />
+			<E K="BwLightSaturation" V="0" />
+			<E K="BwMagenta" V="0" />
+			<E K="BwRed" V="0" />
+			<E K="BwYellow" V="0" />
+			<E K="CalculatedDehazeColor" V="0;0;0" />
+			<E K="ChromaticAberEnabled" V="1" />
+			<E K="Clarity" V="0" />
+			<E K="ClarityMethod" V="3" />
+			<E K="ClarityStructure" V="0" />
+			<E K="CleanLongExposureAmount" V="0" />
+			<E K="CnrAmount" V="50" />
+			<E K="ColorBalance" V="1;1;1" />
+			<E K="ColorBalanceHighlight" V="1;1;1" />
+			<E K="ColorBalanceMidtone" V="1;1;1" />
+			<E K="ColorBalanceShadow" V="1;1;1" />
+			<E K="ColorCastCorrection" V="0" />
+			<E K="ColorCorrections" V="1,1,1,0,0,0,255,0,168.909881591797,-7.11462593078613,7.11462593078613,-100,100,15,0,0,0,0;1,1,1,0,0,0,170.93928527832,0,255,-17.8928756713867,17.8928756713867,-100,100,15,0,0,0,0;1,1,1,0,0,0,0,64.2907180786133,255,-22.4273700714111,22.4273700714111,-100,100,15,0,0,0,0;1,1,1,0,0,0,0,255,236.14192199707,-11.8545951843262,11.8545951843262,-100,100,15,0,0,0,0;1,1,1,0,0,0,45.498851776123,255,0,-39.3857116699219,39.3857116699219,-100,100,15,0,0,0,0;1,1,1,0,0,0,255,211.99267578125,0,-5,5,-100,100,15,0,0,0,0;1,1,1,0,0,0,255,101.301910400391,0,-6.01692199707031,6.01692199707031,-100,100,15,0,0,0,0;1,1,1,0,0,0,255,0,31.4708557128906,-10.195873260498,10.195873260498,-100,100,15,0,0,0,0;0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0" />
+			<E K="Contact_Creator" V="pass712" />
+			<E K="Content_Subjectcode" V="" />
+			<E K="Content_SupplementalCategories" V="" />
+			<E K="Contrast" V="0" />
+			<E K="Crop" V="0;0;0;0" />
+			<E K="CropOutsideImage" V="0" />
+			<E K="DehazeAmount" V="0" />
+			<E K="DehazeColor" V="0;0;0" />
+			<E K="DehazeLevelHigh" V="1;1;1" />
+			<E K="DehazeLevelLow" V="0;0;0" />
+			<E K="DenoiseMethod" V="0" />
+			<E K="Exposure" V="0" />
+			<E K="FilmCurve" V="CanonEOS6DMk2-Auto.fcrv" />
+			<E K="FilmGrainAmount" V="0" />
+			<E K="FilmGrainDensity" V="0" />
+			<E K="FilmGrainGranularity" V="50" />
+			<E K="FilmGrainType" V="0" />
+			<E K="Flip" V="0" />
+			<E K="GeometryCanvasClipping" V="2" />
+			<E K="GeometryKeystoneAmount" V="100" />
+			<E K="GeometryKeystoneAspect" V="0" />
+			<E K="GeometryKeystoneFocalLength" V="1.62046802043915" />
+			<E K="GeometryKeystoneSkew" V="0" />
+			<E K="GeometryKeystoneTiltX" V="0" />
+			<E K="GeometryKeystoneTiltY" V="0" />
+			<E K="GradationCurve" V="0,0;1,1" />
+			<E K="GradationCurveBlue" V="0,0;1,1" />
+			<E K="GradationCurveGreen" V="0,0;1,1" />
+			<E K="GradationCurveRed" V="0,0;1,1" />
+			<E K="GradationCurveY" V="0,0;1,1" />
+			<E K="Highlight" V="1;1;1;1" />
+			<E K="HighlightRecoveryEx" V="0" />
+			<E K="ICCProfile" V="CanonEOS6DMk2-ProStandard.icm" />
+			<E K="Image_DateCreated" V="20210508" />
+			<E K="Image_Scene" V="" />
+			<E K="LensAperture" V="11" />
+			<E K="LensChromAbrDefaultCurve" V="0,0;3000,-0.343800008296967;6000,-0.754400014877319;9000,-1.29869997501373;12000,-2.04340004920959;20768,-5.99720001220703|0,-0;3000,-0.607699990272522;6000,-1.21529996395111;9000,-1.82299995422363;12000,-2.43059992790222;20768,-4.20660018920898" />
+			<E K="LensChromAbrOrigin" V="1" />
+			<E K="LensChromaFringing" V="|||||" />
+			<E K="LensDiffractionCorrectionEnabled" V="0" />
+			<E K="LensFocalLength" V="70" />
+			<E K="LensGeoAbr" V="0,0;15100,160.800003051758;21152,481.5|100.000000|1|100|-1" />
+			<E K="LensIdGuid" V="66B9FA28-EFDB-4C38-ABEE-654C84967049" />
+			<E K="LensLCCDustRemovalEnabled" V="0" />
+			<E K="LensLccLightFalloff" V="0" />
+			<E K="LensLccLightFalloffAmount" V="0" />
+			<E K="LensLightFallOff" V="3201,-0.0149999996647239;8146,-0.0769999995827675;11355,-0.128000006079674;16664,-0.272000014781952;20052,-0.374000012874603|0|1" />
+			<E K="LensOpticCenter" V="0|0" />
+			<E K="LensOpticCenterEnabled" V="0" />
+			<E K="LensRadialBlur" V="32000,5|32000,5|0|1" />
+			<E K="LensRevisionIdGuid" V="3F90E65F-0D76-4458-B977-3385E3CC9CF9" />
+			<E K="LensShift" V="0" />
+			<E K="LensShiftDirection" V="0" />
+			<E K="LensShiftXY" V="0;0" />
+			<E K="LensTilt" V="0" />
+			<E K="LensTiltDirection" V="0" />
+			<E K="Midtone" V="0;0;0;0" />
+			<E K="Moire" V="0;8" />
+			<E K="NoiseDetailsAmount" V="50" />
+			<E K="NrAmount" V="50" />
+			<E K="PurpleFringingAmount" V="0" />
+			<E K="RetouchingAllSkinToneLightness" V="0" />
+			<E K="RetouchingAllSkinToneSaturation" V="0" />
+			<E K="RetouchingAllSkinToneTemperature" V="0" />
+			<E K="RetouchingAllSkinToneTint" V="0" />
+			<E K="RetouchingAllSkinToneUniformityAmount" V="0" />
+			<E K="RetouchingBlemishRemovalAmount" V="0" />
+			<E K="RetouchingBodySkinEveningAmount" V="0" />
+			<E K="RetouchingBodySkinEveningTexture" V="0" />
+			<E K="RetouchingBodySkinToneLightness" V="0" />
+			<E K="RetouchingBodySkinToneSaturation" V="0" />
+			<E K="RetouchingBodySkinToneTemperature" V="0" />
+			<E K="RetouchingBodySkinToneTint" V="0" />
+			<E K="RetouchingBodySkinToneUniformityAmount" V="0" />
+			<E K="RetouchingDarkCirclesReductionAmount" V="0" />
+			<E K="RetouchingEyeBrightBothIrisAmount" V="0" />
+			<E K="RetouchingEyeBrightBothScleraAmount" V="0" />
+			<E K="RetouchingEyeBrightLeftIrisAmount" V="0" />
+			<E K="RetouchingEyeBrightLeftScleraAmount" V="0" />
+			<E K="RetouchingEyeBrightRightIrisAmount" V="0" />
+			<E K="RetouchingEyeBrightRightScleraAmount" V="0" />
+			<E K="RetouchingFaceSculptingContouring" V="0" />
+			<E K="RetouchingFaceSkinToneLightness" V="0" />
+			<E K="RetouchingFaceSkinToneSaturation" V="0" />
+			<E K="RetouchingFaceSkinToneTemperature" V="0" />
+			<E K="RetouchingFaceSkinToneTint" V="0" />
+			<E K="RetouchingFaceSkinToneUniformityAmount" V="0" />
+			<E K="RetouchingIncludeNeckInBlemishRemoval" V="1" />
+			<E K="RetouchingIncludeNeckInSkinEvening" V="1" />
+			<E K="RetouchingOpacity" V="100" />
+			<E K="RetouchingSkinEveningAmount" V="0" />
+			<E K="RetouchingSkinEveningTexture" V="0" />
+			<E K="RetouchingStrayHairRemovalInnerAmount" V="0" />
+			<E K="RetouchingStrayHairRemovalOuterAmount" V="0" />
+			<E K="RetouchingTeethWhiteningBrightness" V="0" />
+			<E K="RetouchingTeethWhiteningDesaturation" V="0" />
+			<E K="Rotation" V="0" />
+			<E K="Saturation" V="0" />
+			<E K="Shadow" V="0;0;0;0" />
+			<E K="ShadowRecovery" V="0" />
+			<E K="Status_CopyrightNotice" V="pass712" />
+			<E K="SurfaceSmoothnessAmount" V="0" />
+			<E K="TargetHighlight" V="1;1;1;1" />
+			<E K="TargetShadow" V="0;0;0;0" />
+			<E K="TechnicalProcessingMethod" V="0" />
+			<E K="UsmAmount" V="180" />
+			<E K="UsmHaloControl" V="0" />
+			<E K="UsmMethod" V="0" />
+			<E K="UsmRadius" V="0.800000011920929" />
+			<E K="UsmThreshold" V="1" />
+			<E K="Vignetting" V="0|1|0|1" />
+			<E K="WhiteBalance" V="1.9210000038147;1;1.80599999427795" />
+			<E K="WhiteRecovery" V="0" />
+		</DL>
+		<AL />
+		<PHS>
+			<PH>
+				<E K="URL" V="file:///Users/danielplateado/.mlx-serve/workspace/Jude/Output/img_8944.jpg" />
+				<E K="Date" V="1796764204.904903" />
+			</PH>
+			<PH>
+				<E K="URL" V="file:///Users/danielplateado/.mlx-serve/workspace/cropJones/colorchecker_chart_test_v3/Output/img_8944.jpg" />
+				<E K="Date" V="1796811763.606577" />
+			</PH>
+			<PH>
+				<E K="URL" V="file:///Users/danielplateado/.mlx-serve/workspace/cropJones/colorchecker_chart_test_v3/Output/img_8944%201.jpg" />
+				<E K="Date" V="1796769945.600715" />
+			</PH>
+		</PHS>
+	</VAR>
+</IMG>

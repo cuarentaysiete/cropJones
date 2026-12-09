@@ -160,7 +160,10 @@ static bool quadConvex(const std::vector<cv::Point2f>& q) {
     while (theta > 180.0) theta -= 360.0;
     while (theta <= -180.0) theta += 360.0;
     long q = lround(theta / 90.0);
-    if (fabs(theta - q * 90.0) < 4.0) theta = q * 90.0;   // snap near quarter turns
+    // Snap ONLY near true quarter turns (q != 0). Snapping at q == 0 used to
+    // erase genuine small tilts of 1-4 degrees (editorial scans), which made
+    // CropJones write an untilted crop and displace it.
+    if (q != 0 && fabs(theta - q * 90.0) < 4.0) theta = q * 90.0;
     double fine = theta - q * 90.0;                        // guaranteed |fine| <= 45
     double orient = fmod(q * 90.0 + 360.0, 360.0);          // 0/90/180/270 CW
 

@@ -104,39 +104,52 @@ final class CaptureOneBridge: @unchecked Sendable {
     // MARK: - Batch call 2: apply crops by variant id (skipped entirely in Dry Run)
     func applyCrops(_ items: [(variantID: String, crop: CropGeometry, fullWidth: Int, fullHeight: Int)]) throws {
         guard captureOneIsRunning else { throw CaptureOneError.notRunning }
-        var body = ""
+        var body = "set errOut to \"\"\n"
+        // Each variant is wrapped in its own `try` so one rejected write
+        // (e.g. an out-of-bounds crop) cannot abort the whole batch; errors
+        // accumulate into `errOut` and are surfaced to the user afterwards.
         for it in items {
             let c = it.crop
             body += """
-            set v to first variant whose id is "\(it.variantID)"
-            -- wipe pre-existing rotation/orientation FIRST, then full-image crop
-            set adj to adjustments of v
-            set rotation of adj to 0
-            set orientation of adj to 0
-            set crop of v to {\(it.fullWidth / 2), \(it.fullHeight / 2), \(it.fullWidth), \(it.fullHeight)}
+            try
+                set v to first variant whose id is "\(it.variantID)"
+                -- wipe pre-existing rotation/orientation FIRST, then full-image crop
+                set adj to adjustments of v
+                set rotation of adj to 0
+                set orientation of adj to 0
+                set crop of v to {\(it.fullWidth / 2), \(it.fullHeight / 2), \(it.fullWidth), \(it.fullHeight)}
 
             """
             let ori = Int(c.orientationDegrees.rounded()) % 360
             if ori != 0 {
-                body += "set orientation of adj to \(ori)\n            "
+                body += "set orientation of adj to \(ori)\n                "
             }
             let deg = max(-45.0, min(45.0, c.rotationDegrees))
             if abs(deg) >= 0.15 {
-                body += "set rotation of adj to \(String(format: "%.3f", deg))\n            "
+                body += "set rotation of adj to \(String(format: "%.3f", deg))\n                "
             }
             // Write the crop LAST: our coordinates live in the FINAL
             // (post-rotation, tilt-expanded) canvas frame — exactly like
             // cropping manually in C1 after rotating. Writing earlier made
             // C1 clamp out-of-bounds values on quarter-turned masters.
-            body += "set crop of v to {\(c.centerX), \(c.centerY), \(c.width), \(c.height)}\n            "
+            body += "set crop of v to {\(c.centerX), \(c.centerY), \(c.width), \(c.height)}\n                "
+            body += """
+            on error errText number errNum
+                set errOut to errOut & "variant \(it.variantID): " & errText & " (" & errNum & ")\\n"
+            end try
+            """
         }
         let script = """
         \(tellTarget())
             tell current document
         \(body)        end tell
+            return errOut
         end tell
         """
-        try run(source: script)
+        let out = try run(source: script)
+        if !out.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            throw CaptureOneError.scriptFailed(out.trimmingCharacters(in: .whitespacesAndNewlines))
+        }
     }
 
     // MARK: - Execution + friendly error mapping
