@@ -42,8 +42,11 @@ master**, and writes it into Capture One as crop metadata:
   press Apply.
 
 A portrait crop taken from a landscape scan? A shot tilted 5°? CropJones
-detects it and transfers it. You review the preview — **green = kept,
-red = cut away** — side by side with the reference, then apply.
+detects it and transfers it. You review the preview:
+- <code style="color : green">green = keep ✓</code>	
+- <code style="color : red">red = cut away ✗</code>
+
+side by side with the reference, then apply.
 
 
 ## How it works
