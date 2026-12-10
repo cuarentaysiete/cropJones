@@ -19,10 +19,10 @@
 
 ## What it actually does
 
-You get back a folder of small JPGs — from the stylist, the art director, the
-client — already cropped the way the final images should look. Meanwhile the
+You get back a folder of low-res JPGs with the approved selects— from the art director, the
+client — **already cropped the way the final images should look**. Meanwhile the
 masters that live in Capture One (big TIFFs, PSDs, PNGs, RAW) are still
-full-frame. Re-cropping 200 of them by hand is an afternoon of clicking and
+full-frame. Re-cropping 200+ of them by hand is a morning of clicking and
 guessing, and it never lands exactly where the reference does.
 
 CropJones reads those reference JPGs, works out **where each crop sits on its
