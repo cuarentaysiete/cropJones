@@ -48,7 +48,7 @@ detects it and transfers it. You review the preview side by side with the refere
 ## How it works
 
 <p align="center">
-  <img src="screenshots/pipeline.jpeg" alt="Pipeline" width="100%">
+  <img src="screenshots/pipeline.jpeg" alt="Visual matching and geometric pipeline" width="100%">
 </p>
 
 The app compares each reference JPG against its master using **SIFT feature
