@@ -47,6 +47,10 @@ detects it and transfers it. You review the preview side by side with the refere
 
 ## How it works
 
+<p align="center">
+  <img src="screenshots/pipeline.jpeg" alt="Pipeline" width="100%">
+</p>
+
 The app compares each reference JPG against its master using **SIFT feature
 matching** (OpenCV), fits the geometry robustly with RANSAC, and converts the
 result into Capture One's own crop coordinates. File names and numeric capture
@@ -55,14 +59,38 @@ visual matching, which reports a confidence score you can see per row. Because
 the analysis happens on the image content, it keeps working when the reference
 is renamed, downscaled, or cropped to 20% of the frame.
 
+## Using it — four steps, one window
+
+- **Step 1. Reference folder** — drop the folder of cropped JPGs, or press *Choose*.
+- **Step 2. Match** — select the variants you want in Capture One, then press
+   *Match with Capture One Selection*.
+   A progress bar fills as files are analysed; *Cancel* stops at any time.
+- **Step 3. Review** — each row shows how the pair was found and a confidence dot
+   (green ≥ 70 %, yellow ≥ 40 %, red below). Click a row to see the master
+   thumbnail with the crop baked in: **green = kept, red = cut away**, next to
+   the reference image. The *Format* menu above the table selects or deselects
+   every row of one file type at once (TIFF / JPG / DNG …) — useful when the
+   same shot exists in several formats and you only want the crop on one.
+   If a row was not solved, click its badge: you can pair it with a reference
+   of your choosing, or draw the crop by hand over the master thumbnail.
+- **Step 4. Dry Run / Apply** — Dry Run simulates everything and exports a CSV of the
+   crops that would be written, without touching Capture One. Apply writes the
+   real crops (it asks for confirmation above 25 variants).
+
+Under the hood, step 2 runs a cascade per variant: `exact name → unique capture
+token (9056_27, IMG_4021, any 4+ digit run) → SIFT visual match`, on a bounded
+`TaskGroup` sized to your CPU cores.
+
 ## Gallery
 
 <table>
 <tr>
-<td width="50%">
+<td width="100%">
 <img src="screenshots/example1.jpg" alt="Results table for an editorial batch">
 <em>Six TIFF masters matched at 100% confidence in seconds; every row shows how it was paired (Exact Name / ID Match / Visual Match) and the projected crop.</em>
 </td>
+</tr>
+<tr>
 <td width="50%">
 <img src="screenshots/example2.jpg" alt="Portrait crop on a landscape master">
 <em>A portrait reference on a landscape master: the green zone is what stays, the red zone is what Capture One will cut away.</em>
@@ -73,10 +101,6 @@ is renamed, downscaled, or cropped to 20% of the frame.
 <img src="screenshots/example3.jpg" alt="Tilted crop quad projected onto the master">
 <em>A few degrees of tilt are preserved — the preview draws the real projected quad, not a guessed bounding box.</em>
 </td>
-<td width="50%">
-<img src="screenshots/example4.jpg" alt="RAW masters with mixed match tiers">
-<em>Canon CR2 masters with all three pairing tiers visible at once, including a quarter-turned variant (285.1°).</em>
-</td>
 </tr>
 <tr>
 <td colspan="2">
@@ -86,40 +110,6 @@ is renamed, downscaled, or cropped to 20% of the frame.
 </tr>
 </table>
 
-## Technical summary (for developers)
-
-Native macOS app, **SwiftUI + OpenCV C++** through an Objective-C++ wrapper.
-
-- Zero runtime dependencies: no Python, no Homebrew. OpenCV is linked as a
-  **static xcframework inside the .app** (19 MB universal binary).
-- **No Apple Vision** — it fails on aggressive crops. Matching is
-  **SIFT + BFMatcher + RANSAC**, tuned for soft studio gradients.
-- Exactly **two batch AppleScript calls** to Capture One (fetch selection /
-  apply crops) — never one call per variant.
-- Non-destructive: only writes C1 crop rectangle + rotation/orientation.
-- macOS 13+ · AppleScript-tested against Capture One 16.9.
-
-## Using it — four steps, one window
-
-1. **Reference folder** — drop the folder of cropped JPGs, or press *Choose*.
-2. **Match** — select the variants you want in Capture One, then press
-   *Match with Capture One Selection*. A progress bar fills as files are
-   analysed; *Cancel* stops at any time.
-3. **Review** — each row shows how the pair was found and a confidence dot
-   (green ≥ 70 %, yellow ≥ 40 %, red below). Click a row to see the master
-   thumbnail with the crop baked in: **green = kept, red = cut away**, next to
-   the reference image. The *Format* menu above the table selects or deselects
-   every row of one file type at once (TIFF / JPG / DNG …) — useful when the
-   same shot exists in several formats and you only want the crop on one.
-   If a row was not solved, click its badge: you can pair it with a reference
-   of your choosing, or draw the crop by hand over the master thumbnail.
-4. **Dry Run / Apply** — Dry Run simulates everything and exports a CSV of the
-   crops that would be written, without touching Capture One. Apply writes the
-   real crops (it asks for confirmation above 25 variants).
-
-Under the hood, step 2 runs a cascade per variant: `exact name → unique capture
-token (9056_27, IMG_4021, any 4+ digit run) → SIFT visual match`, on a bounded
-`TaskGroup` sized to your CPU cores.
 
 ## Requirements
 
@@ -145,6 +135,19 @@ unzip aruco.zip && rm aruco.zip   # yields opencv2.xcframework
 
 If that asset moved, any macOS xcframework build of OpenCV ≥ 4.9 with SIFT
 works; the wrapper uses v5 module names (`features`, `calib`, `geometry`).
+
+## Technical summary (for developers)
+
+Native macOS app, **SwiftUI + OpenCV C++** through an Objective-C++ wrapper.
+
+- Zero runtime dependencies: no Python, no Homebrew. OpenCV is linked as a
+  **static xcframework inside the .app** (19 MB universal binary).
+- **No Apple Vision** — it fails on aggressive crops. Matching is
+  **SIFT + BFMatcher + RANSAC**, tuned for soft studio gradients.
+- Exactly **two batch AppleScript calls** to Capture One (fetch selection /
+  apply crops) — never one call per variant.
+- Non-destructive: only writes C1 crop rectangle + rotation/orientation.
+- macOS 13+ · AppleScript-tested against Capture One 16.9.
 
 ## Project structure
 
