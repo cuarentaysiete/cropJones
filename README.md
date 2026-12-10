@@ -13,10 +13,9 @@
 
 # CropJones
 
-**Crop your master files with the crops you already approved on reference
-JPGs — no manual re-cropping, no Photoshop, nothing destroyed.**
+**Transfer the client's reference crops in a non-destructive way to your master files in Capture One — no manual re-cropping, no Photoshop.**
 
-*(Scroll down for the technical section)*
+*(See below the technical documentation)*
 
 ## What it actually does
 
@@ -42,12 +41,9 @@ master**, and writes it into Capture One as crop metadata:
   press Apply.
 
 A portrait crop taken from a landscape scan? A shot tilted 5°? CropJones
-detects it and transfers it. You review the preview:
+detects it and transfers it. You review the preview side by side with the reference, then apply:
 - <code style="color : green">green = keep ✓</code>	
 - <code style="color : red">red = cut away ✗</code>
-
-side by side with the reference, then apply.
-
 
 ## How it works
 
